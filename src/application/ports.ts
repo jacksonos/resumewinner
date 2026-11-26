@@ -17,4 +17,6 @@ export interface LlmPort {
   extractMaster(markdown: string): Promise<{ profile: Profile; facts: ExtractedFact[] }>;
   extractOffer(raw: string): Promise<{ title: string; company: string; language: string; requirements: Omit<Requirement,'id'>[] }>;
   mapRequirements(reqs: Requirement[], facts: Fact[]): Promise<Mapping[]>;
+  writeBullets(input: { requirements: Requirement[]; facts: Fact[]; language: string; feedback?: { bullet: Bullet; reasons: string[] }[] }): Promise<Bullet[]>;
+  entails(b: Bullet, facts: Fact[]): Promise<{ ok: boolean; unsupported: string[] }>;
 }
