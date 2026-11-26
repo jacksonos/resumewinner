@@ -1,4 +1,4 @@
-import type { Bullet, Fact, FactStatus, FitReport, Profile, Requirement } from '../domain/types';
+import type { Bullet, Fact, FactStatus, FactType, FitReport, Period, Profile, Requirement } from '../domain/types';
 import type { ResumeDoc } from '../domain/resumeDoc';
 
 export interface FactRepo { upsertMany(f: Fact[]): void; all(): Fact[]; get(id: string): Fact|undefined;
@@ -11,3 +11,8 @@ export interface VersionRepo { save(v: ResumeVersion): void; get(id: string): Re
 export interface CacheRepo { get(key: string): string|undefined; set(key: string, value: string): void }
 export interface Store { facts: FactRepo; profile: ProfileRepo; offers: OfferRepo; versions: VersionRepo; cache: CacheRepo; wipe(): void }
 
+
+export interface ExtractedFact { type: FactType; text: string; section: string; period?: Period; parentText?: string; tags: string[] }
+export interface LlmPort {
+  extractMaster(markdown: string): Promise<{ profile: Profile; facts: ExtractedFact[] }>;
+}
