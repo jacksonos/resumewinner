@@ -36,7 +36,7 @@ describe('createOpenRouterLlm', () => {
 
   it('sends url, bearer auth, model, temperature 0, json_schema and no identifying headers', async () => {
     const f = fake(() => reply(JSON.stringify(offer)));
-    const llm = createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch, models: { extract: 'x/extract', reason: 'x/reason' } });
+    const llm = createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch, structured: 'json_schema', models: { extract: 'x/extract', reason: 'x/reason' } });
     expect(await llm.extractOffer('raw')).toEqual(offer);
     const { url, headers, body } = f.sent();
     expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
@@ -45,7 +45,8 @@ describe('createOpenRouterLlm', () => {
     expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('x-title');
     expect(body.model).toBe('x/extract');
     expect(body.temperature).toBe(0);
-    expect(body.max_tokens).toBe(8192);
+    expect(body.max_tokens).toBe(16384);
+    expect(body.tools).toBeUndefined();
     expect(body.response_format.type).toBe('json_schema');
     expect(body.response_format.json_schema.strict).toBe(true);
     expect(body.response_format.json_schema.schema.type).toBe('object');
@@ -74,6 +75,65 @@ describe('createOpenRouterLlm', () => {
     const r = await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch, models: { extract: 'x/extract' } }).extractMaster('# md');
     expect(r.facts[0]!.section).toBe('Skills');
     expect(f.sent().body.model).toBe('x/extract');
+  });
+
+  describe('tools mode (default)', () => {
+    const toolReply = (args: unknown, finish = 'tool_calls') =>
+      new Response(JSON.stringify({ choices: [{ finish_reason: finish, message: { content: null, tool_calls: [{ function: { name: 'result', arguments: JSON.stringify(args) } }] } }] }), { status: 200 });
+
+    it('sends tools, tool_choice, reasoning.exclude, seed, temperature 0, max_tokens; no response_format', async () => {
+      const f = fake(() => toolReply(offer));
+      expect(await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('raw')).toEqual(offer);
+      const { body } = f.sent();
+      expect(body.tools[0].type).toBe('function');
+      expect(body.tools[0].function.name).toBe('result');
+      expect(body.tools[0].function.parameters.type).toBe('object');
+      expect(body.tool_choice).toEqual({ type: 'function', function: { name: 'result' } });
+      expect(body.reasoning).toEqual({ exclude: true });
+      expect(body.seed).toBe(42);
+      expect(body.temperature).toBe(0);
+      expect(body.max_tokens).toBe(16384);
+      expect(body.response_format).toBeUndefined();
+    });
+
+    it('adds reasoning effort from env', async () => {
+      vi.stubEnv('OPENROUTER_REASONING_EFFORT', 'low');
+      const f = fake(() => toolReply(offer));
+      await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('raw');
+      expect(f.sent().body.reasoning).toEqual({ exclude: true, effort: 'low' });
+    });
+
+    it('ignores an invalid effort value', async () => {
+      vi.stubEnv('OPENROUTER_REASONING_EFFORT', 'extreme');
+      const f = fake(() => toolReply(offer));
+      await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('raw');
+      expect(f.sent().body.reasoning).toEqual({ exclude: true });
+    });
+
+    it('OPENROUTER_STRUCTURED=json_schema selects json_schema mode', async () => {
+      vi.stubEnv('OPENROUTER_STRUCTURED', 'json_schema');
+      const f = fake(() => reply(JSON.stringify(offer)));
+      expect(await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('raw')).toEqual(offer);
+      expect(f.sent().body.response_format.type).toBe('json_schema');
+      expect(f.sent().body.tools).toBeUndefined();
+    });
+
+    it('falls back to JSON in message.content (fenced too) when there is no tool call', async () => {
+      const f = fake(() => reply('```json\n' + JSON.stringify(offer) + '\n```'));
+      expect(await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('raw')).toEqual(offer);
+    });
+
+    it('bad arguments shape or non-JSON arguments -> LLM_BAD_OUTPUT', async () => {
+      const f = fake(() => toolReply({ title: 'Dev' }));
+      await expect(createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('r')).rejects.toThrow('LLM_BAD_OUTPUT: extractOffer');
+      const g = fake(() => new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { arguments: 'nope' } }] } }] }), { status: 200 }));
+      await expect(createOpenRouterLlm({ apiKey: KEY, fetch: g.fetch }).extractOffer('r')).rejects.toThrow('LLM_BAD_OUTPUT: extractOffer');
+    });
+
+    it('finish_reason length with no usable output -> LLM_BAD_OUTPUT', async () => {
+      const f = fake(() => new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '' } }] }), { status: 200 }));
+      await expect(createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('r')).rejects.toThrow('LLM_BAD_OUTPUT: extractOffer');
+    });
   });
 
   it('default models come from env, then built-in defaults', async () => {
