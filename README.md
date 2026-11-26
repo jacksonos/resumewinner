@@ -13,9 +13,15 @@ Node 22.
 
 ```
 npm install
-cp .env.example .env.local   # set ANTHROPIC_API_KEY
+cp .env.example .env.local   # set OPENROUTER_API_KEY or ANTHROPIC_API_KEY
 npm run dev
 ```
+
+### LLM provider
+
+- OpenRouter: set `OPENROUTER_API_KEY`. It is used automatically when it is the only key set; `LLM_PROVIDER=openrouter|anthropic` forces one.
+- Models: `OPENROUTER_MODEL_EXTRACT` (extraction, default `anthropic/claude-haiku-4.5`) and `OPENROUTER_MODEL_REASON` (mapping, bullets, verification, default `anthropic/claude-sonnet-4.5`). Slugs change over time: verify them on openrouter.ai/models.
+- Privacy: OpenRouter forwards your prompts (your CV facts and the offers) to the model provider you choose. Check the data and logging policy in your OpenRouter settings and on the model's page before importing real data.
 
 ## Flow
 
@@ -27,7 +33,7 @@ Everything lives in `./data` (SQLite and exports) and is git-ignored. The delete
 
 ## Scripts
 
-- `npm test`: unit and route tests (the golden test is skipped without `ANTHROPIC_API_KEY`; `SKIP_PDF=1` skips the browser-based PDF test).
+- `npm test`: unit and route tests (the golden test is skipped without `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`; `SKIP_PDF=1` skips the browser-based PDF test).
 - `npm run test:golden`: end-to-end check against the real model, using `../master-cv-repo/master-cv-es.md` and `tests/golden/fixtures/job-offer-fullstack-dotnet.txt`.
 
 ## Architecture
@@ -36,11 +42,12 @@ Everything lives in `./data` (SQLite and exports) and is git-ignored. The delete
 
 - `src/domain`: pure rules (fit, periods, status, verifier).
 - `src/application`: use cases and ports (`LlmPort`, `Store`).
-- `src/adapters`: Anthropic client, response cache, SQLite (drizzle), md/docx/html/pdf renderers.
+- `src/adapters`: Anthropic and OpenRouter clients, response cache, SQLite (drizzle), md/docx/html/pdf renderers.
 - `src/app`: Next.js pages and API routes; `src/composition.ts` wires the real stack.
 
 ## Status
 
 - The golden test has NOT been run against the real model yet: no API key was available while building. The expected score range (55-80) and 44-45 months of experience are unverified numbers.
+- The OpenRouter path has not been exercised against the real service (no key here); it is covered only by tests with an injected `fetch`. Strict `json_schema` support varies by model on OpenRouter.
 - The docx layout has not been visually checked in Word.
 - The PDF route is not covered by an automated test.
