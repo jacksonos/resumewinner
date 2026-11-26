@@ -10,6 +10,8 @@ import { FakeLlm, type Canned } from '../fakes/fakeLlm';
 import { POST as importPost } from '@/app/api/import/route';
 import { GET as factsGet } from '@/app/api/facts/route';
 import { PATCH as factPatch } from '@/app/api/facts/[id]/route';
+import { GET as interviewGet } from '@/app/api/interview/route';
+import { POST as answerPost } from '@/app/api/interview/answer/route';
 
 const profile = { name: 'Ana', headline: 'Dev', contactLine: 'x@y.z' };
 const master: Canned['master'] = {
@@ -66,5 +68,23 @@ describe('import and facts', () => {
     const r = await importPost(json('POST', { markdown: '# md' }));
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ error: 'LLM_NOT_CONFIGURED' });
+  });
+});
+
+describe('interview', () => {
+  it('lists questions and a confirm answer changes the fact status', async () => {
+    await importPost(json('POST', { markdown: '# md' }));
+    const id = factId('skill', 'Next.js [VERIFICAR]');
+    const qs = await (await interviewGet(get())).json();
+    const q = qs.find((x: { factId: string; kind: string }) => x.factId === id && x.kind === 'confirm');
+    expect(q).toBeTruthy();
+    const r = await answerPost(json('POST', { questionId: q.id, action: 'confirm' }));
+    expect(r.status).toBe(200);
+    expect(deps.store.facts.get(id)!.status).toBe('confirmed');
+    expect((await r.json()).some((x: { id: string }) => x.id === q.id)).toBe(false);
+  });
+  it('rejects bad actions and unknown questions', async () => {
+    expect((await answerPost(json('POST', { questionId: 'x', action: 'dance' }))).status).toBe(400);
+    expect((await answerPost(json('POST', { questionId: 'nope', action: 'confirm' }))).status).toBe(404);
   });
 });

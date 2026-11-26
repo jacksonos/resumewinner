@@ -6,6 +6,7 @@ const MAP: Record<string, number> = {
   OFFER_NOT_FOUND: 404,
   VERSION_NOT_FOUND: 404,
   FACT_NOT_FOUND: 404,
+  QUESTION_NOT_FOUND: 404,
   NO_PROFILE: 409,
 };
 
