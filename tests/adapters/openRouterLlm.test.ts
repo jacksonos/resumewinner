@@ -1,0 +1,112 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { createOpenRouterLlm } from '@/adapters/openRouterLlm';
+import type { Fact, Requirement } from '@/domain/types';
+
+const KEY = 'sk-or-test-secret';
+const req: Requirement = { id: 'r1', text: 'TypeScript', kind: 'must', keywords: ['ts'] };
+const fact: Fact = { id: 'f1', type: 'skill', text: 'TypeScript', source: 's', status: 'confirmed', tags: [] };
+const offer = { title: 'Dev', company: 'Acme', language: 'es', requirements: [{ text: 'TS', kind: 'must', keywords: ['ts'] }] };
+
+const reply = (content: string) =>
+  new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+
+function fake(res: () => Response) {
+  const f = vi.fn(async (...args: [string, RequestInit]) => (args.length ? res() : res()));
+  const sent = () => {
+    const [url, init] = f.mock.calls[0];
+    return { url, headers: init.headers as Record<string, string>, body: JSON.parse(init.body as string) };
+  };
+  return { fetch: f as unknown as typeof fetch, sent };
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe('createOpenRouterLlm', () => {
+  it('without a key every method rejects LLM_NOT_CONFIGURED; construction does not throw', async () => {
+    vi.stubEnv('OPENROUTER_API_KEY', '');
+    const f = fake(() => reply('{}'));
+    const llm = createOpenRouterLlm({ fetch: f.fetch });
+    await expect(llm.extractOffer('x')).rejects.toThrow('LLM_NOT_CONFIGURED');
+    await expect(llm.extractMaster('x')).rejects.toThrow('LLM_NOT_CONFIGURED');
+    await expect(llm.mapRequirements([], [])).rejects.toThrow('LLM_NOT_CONFIGURED');
+    await expect(llm.writeBullets({ requirements: [], facts: [], language: 'es' })).rejects.toThrow('LLM_NOT_CONFIGURED');
+    await expect(llm.entails({ section: 'summary', text: 't', factIds: [] }, [])).rejects.toThrow('LLM_NOT_CONFIGURED');
+    expect(f.fetch).not.toHaveBeenCalled();
+  });
+
+  it('sends url, bearer auth, model, temperature 0, json_schema and no identifying headers', async () => {
+    const f = fake(() => reply(JSON.stringify(offer)));
+    const llm = createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch, models: { extract: 'x/extract', reason: 'x/reason' } });
+    expect(await llm.extractOffer('raw')).toEqual(offer);
+    const { url, headers, body } = f.sent();
+    expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('http-referer');
+    expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('x-title');
+    expect(body.model).toBe('x/extract');
+    expect(body.temperature).toBe(0);
+    expect(body.max_tokens).toBe(8192);
+    expect(body.response_format.type).toBe('json_schema');
+    expect(body.response_format.json_schema.strict).toBe(true);
+    expect(body.response_format.json_schema.schema.type).toBe('object');
+    expect(body.messages[1].content).toBe('raw');
+  });
+
+  it('uses the reason model for mapRequirements, writeBullets and entails', async () => {
+    const outs = [
+      { mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: ['f1'] }] },
+      { bullets: [{ section: 'summary', text: 'x', factIds: ['f1'] }] },
+      { ok: true, unsupported: [] },
+    ];
+    let i = 0;
+    const f = fake(() => reply(JSON.stringify(outs[i++])));
+    const llm = createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch, models: { extract: 'x/extract', reason: 'x/reason' } });
+    expect(await llm.mapRequirements([req], [fact])).toEqual(outs[0]!.mappings);
+    expect(await llm.writeBullets({ requirements: [req], facts: [fact], language: 'en' })).toEqual((outs[1] as { bullets: unknown }).bullets);
+    expect(await llm.entails({ section: 'summary', text: 'x', factIds: ['f1'] }, [fact])).toEqual(outs[2]);
+    const models = (f.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => JSON.parse(c[1].body).model);
+    expect(models).toEqual(['x/reason', 'x/reason', 'x/reason']);
+  });
+
+  it('extractMaster uses the extract model and keeps section', async () => {
+    const out = { profile: { name: 'A', headline: 'H', contactLine: 'C' }, facts: [{ type: 'skill', text: 'TS', section: 'Skills', tags: [] }] };
+    const f = fake(() => reply(JSON.stringify(out)));
+    const r = await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch, models: { extract: 'x/extract' } }).extractMaster('# md');
+    expect(r.facts[0]!.section).toBe('Skills');
+    expect(f.sent().body.model).toBe('x/extract');
+  });
+
+  it('default models come from env, then built-in defaults', async () => {
+    vi.stubEnv('OPENROUTER_MODEL_EXTRACT', 'env/extract');
+    vi.stubEnv('OPENROUTER_MODEL_REASON', '');
+    const f = fake(() => reply(JSON.stringify(offer)));
+    await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('r');
+    expect(f.sent().body.model).toBe('env/extract');
+    const g = fake(() => reply(JSON.stringify({ ok: true, unsupported: [] })));
+    await createOpenRouterLlm({ apiKey: KEY, fetch: g.fetch }).entails({ section: 'summary', text: 't', factIds: [] }, []);
+    expect(g.sent().body.model).toBe('anthropic/claude-sonnet-4.5');
+  });
+
+  it('parses JSON wrapped in a code fence', async () => {
+    const f = fake(() => reply('```json\n' + JSON.stringify(offer) + '\n```'));
+    expect(await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('r')).toEqual(offer);
+  });
+
+  it.each([['not json at all'], ['{"title":"Dev"}'], ['']])('bad content %j -> LLM_BAD_OUTPUT', async (content) => {
+    const f = fake(() => reply(content));
+    await expect(createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('r')).rejects.toThrow('LLM_BAD_OUTPUT: extractOffer');
+  });
+
+  it('missing choices -> LLM_BAD_OUTPUT', async () => {
+    const f = fake(() => new Response('{}', { status: 200 }));
+    await expect(createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('r')).rejects.toThrow('LLM_BAD_OUTPUT: extractOffer');
+  });
+
+  it.each([401, 500])('status %i -> LLM_UPSTREAM_ERROR without key or body', async (status) => {
+    const f = fake(() => new Response(`provider said no for ${KEY} and prompt raw`, { status }));
+    const err = await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).extractOffer('raw').catch((e: Error) => e);
+    expect((err as Error).message).toBe(`LLM_UPSTREAM_ERROR: ${status}`);
+    expect((err as Error).message).not.toContain(KEY);
+    expect((err as Error).message).not.toContain('provider said');
+  });
+});
