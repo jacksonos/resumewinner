@@ -1,0 +1,84 @@
+import { describe, it, expect } from 'vitest';
+import { tailorResume } from '@/application/tailor';
+import { openStore } from '@/adapters/sqlite/db';
+import { FakeLlm } from '../fakes/fakeLlm';
+import type { Bullet, Fact } from '@/domain/types';
+
+const fact = (id: string, type: Fact['type'], text: string, status: Fact['status'] = 'confirmed', extra: Partial<Fact> = {}): Fact =>
+  ({ id, type, text, source: 's', status, tags: [], ...extra });
+
+function setup() {
+  const store = openStore(':memory:');
+  store.profile.set({ name: 'Ana', headline: 'Dev', contactLine: 'm@x.io' });
+  store.facts.upsertMany([
+    fact('old', 'role', 'Dev at Fibra Co', 'confirmed', { period: { start: '2021-12', end: '2022-12' } }),
+    fact('new', 'role', 'Dev at Orbit', 'confirmed', { period: { start: '2026-07', end: null } }),
+    fact('a1', 'achievement', 'Built API for 3000 users', 'confirmed', { parentId: 'new' }),
+    fact('a2', 'achievement', 'Led Secret Rewrite', 'unverified', { parentId: 'new' }),
+    fact('s1', 'skill', 'C#'),
+    fact('s2', 'skill', 'Next.js', 'unverified'),
+    fact('e1', 'education', 'BSc Systems'),
+    fact('c1', 'certification', 'AZ-900'),
+    fact('g1', 'skill', 'Java 25', 'gap'),
+  ]);
+  const req = { id: 'r1', text: 'APIs', kind: 'must' as const, keywords: [] };
+  store.offers.save({ id: 'o1', title: 'Dev', company: 'Co', language: 'es', raw: 'raw', requirements: [req] },
+    { items: [{ requirementId: 'r1', coverage: 'covered', factIds: ['a1'], effective: 'covered' }], score: 100, ceiling: 100 });
+  return store;
+}
+const good: Bullet = { section: 'experience', parentId: 'new', text: 'Built API for 3000 users', factIds: ['a1'] };
+const bullets = (b: Bullet[]) => new FakeLlm({ bullets: b });
+
+describe('tailorResume', () => {
+  it('places verified bullets under the role, roles ordered by period desc', async () => {
+    const store = setup();
+    const v = await tailorResume({ llm: bullets([good]), store }, 'o1');
+    const exp = v.doc.sections.find((s) => s.heading === 'Experiencia')!;
+    expect(exp.entries!.map((e) => e.title)).toEqual(['Dev at Orbit', 'Dev at Fibra Co']);
+    expect(exp.entries![0].bullets).toEqual([good.text]);
+    expect(store.versions.get(v.id)).toEqual(v);
+    expect(v.factIds).toContain('a1');
+  });
+  it('drops a bullet citing an unverified fact after one retry with feedback', async () => {
+    const store = setup();
+    const bad: Bullet = { section: 'experience', parentId: 'new', text: 'Led Secret Rewrite', factIds: ['a2'] };
+    const llm = bullets([good, bad]);
+    const v = await tailorResume({ llm, store }, 'o1');
+    const writes = llm.calls.filter((c) => c.method === 'writeBullets');
+    expect(writes).toHaveLength(2);
+    const fb = (writes[1].args[0] as { feedback: { bullet: Bullet; reasons: string[] }[] }).feedback;
+    expect(fb[0].bullet).toEqual(bad);
+    expect(fb[0].reasons.join()).toContain('NOT_CONFIRMED');
+    expect(v.dropped).toEqual([bad]);
+    expect(JSON.stringify(v.doc)).not.toContain('Secret Rewrite');
+  });
+  it('a retry that fixes the bullet keeps it', async () => {
+    const store = setup();
+    const bad: Bullet = { ...good, text: 'Built API for 9000 users' };
+    const llm = new FakeLlm({ bullets: (i) => (i.feedback ? [good] : [bad]) });
+    const v = await tailorResume({ llm, store }, 'o1');
+    expect(v.dropped).toEqual([]);
+    expect(JSON.stringify(v.doc)).toContain(good.text);
+  });
+  it('drops a bullet that passes the verifier but fails entailment', async () => {
+    const store = setup();
+    const llm = new FakeLlm({ bullets: [good], entails: () => ({ ok: false, unsupported: ['claim'] }) });
+    const v = await tailorResume({ llm, store }, 'o1');
+    expect(v.dropped).toEqual([good]);
+    expect(JSON.stringify(v.doc)).not.toContain(good.text);
+  });
+  it('renders education, certs and skills from confirmed facts only', async () => {
+    const store = setup();
+    const v = await tailorResume({ llm: bullets([good]), store }, 'o1');
+    const s = JSON.stringify(v.doc);
+    for (const t of ['BSc Systems', 'AZ-900', 'C#']) expect(s).toContain(t);
+    for (const t of ['Next.js', 'Java 25', 'Secret Rewrite']) expect(s).not.toContain(t);
+  });
+  it('a summary bullet with a number absent from facts never reaches the doc', async () => {
+    const store = setup();
+    const sum: Bullet = { section: 'summary', text: 'Dev con 4+ años de experiencia', factIds: ['new'] };
+    const v = await tailorResume({ llm: bullets([sum]), store }, 'o1');
+    expect(JSON.stringify(v.doc)).not.toContain('4+');
+    expect(v.dropped).toEqual([sum]);
+  });
+});
