@@ -1,5 +1,5 @@
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import type { Period, Profile, Requirement, FitReport, Bullet } from '../../domain/types';
+import type { Period, Profile, Requirement, FitReport, DroppedBullet } from '../../domain/types';
 import type { ResumeDoc } from '../../domain/resumeDoc';
 
 export const facts = sqliteTable('facts', {
@@ -32,7 +32,7 @@ export const versions = sqliteTable('versions', {
   createdAt: text('created_at').notNull(),
   doc: text('doc', { mode: 'json' }).$type<ResumeDoc>().notNull(),
   factIds: text('fact_ids', { mode: 'json' }).$type<string[]>().notNull(),
-  dropped: text('dropped', { mode: 'json' }).$type<Bullet[]>().notNull(),
+  dropped: text('dropped', { mode: 'json' }).$type<DroppedBullet[]>().notNull(),
 });
 export const cache = sqliteTable('cache', {
   key: text('key').primaryKey(),

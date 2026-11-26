@@ -1,4 +1,4 @@
-import type { Bullet, Fact, FactStatus, FactType, FitReport, Mapping, Period, Profile, Requirement } from '../domain/types';
+import type { Bullet, DroppedBullet, Fact, FactStatus, FactType, FitReport, Mapping, Period, Profile, Requirement } from '../domain/types';
 import type { ResumeDoc } from '../domain/resumeDoc';
 
 export interface FactRepo { upsertMany(f: Fact[]): void; all(): Fact[]; get(id: string): Fact|undefined;
@@ -6,7 +6,7 @@ export interface FactRepo { upsertMany(f: Fact[]): void; all(): Fact[]; get(id: 
 export interface ProfileRepo { get(): Profile|undefined; set(p: Profile): void }
 export interface Offer { id: string; title: string; company: string; language: string; raw: string; requirements: Requirement[] }
 export interface OfferRepo { save(o: Offer, fit: FitReport): void; get(id: string): { offer: Offer; fit: FitReport }|undefined; list(): Offer[] }
-export interface ResumeVersion { id: string; offerId: string; createdAt: string; doc: ResumeDoc; factIds: string[]; dropped: Bullet[] }
+export interface ResumeVersion { id: string; offerId: string; createdAt: string; doc: ResumeDoc; factIds: string[]; dropped: DroppedBullet[] }
 export interface VersionRepo { save(v: ResumeVersion): void; get(id: string): ResumeVersion|undefined; list(): ResumeVersion[] }
 export interface CacheRepo { get(key: string): string|undefined; set(key: string, value: string): void }
 export interface Store { facts: FactRepo; profile: ProfileRepo; offers: OfferRepo; versions: VersionRepo; cache: CacheRepo; wipe(): void }

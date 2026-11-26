@@ -49,7 +49,7 @@ describe('tailorResume', () => {
     const fb = (writes[1].args[0] as { feedback: { bullet: Bullet; reasons: string[] }[] }).feedback;
     expect(fb[0].bullet).toEqual(bad);
     expect(fb[0].reasons.join()).toContain('NOT_CONFIRMED');
-    expect(v.dropped).toEqual([bad]);
+    expect(v.dropped).toEqual([{ ...bad, reasons: ['NOT_CONFIRMED:a2'] }]);
     expect(JSON.stringify(v.doc)).not.toContain('Secret Rewrite');
   });
   it('a retry that fixes the bullet keeps it', async () => {
@@ -64,7 +64,7 @@ describe('tailorResume', () => {
     const store = setup();
     const llm = new FakeLlm({ bullets: [good], entails: () => ({ ok: false, unsupported: ['claim'] }) });
     const v = await tailorResume({ llm, store }, 'o1');
-    expect(v.dropped).toEqual([good]);
+    expect(v.dropped).toEqual([{ ...good, reasons: ['UNSUPPORTED: claim'] }]);
     expect(JSON.stringify(v.doc)).not.toContain(good.text);
   });
   it('renders education, certs and skills from confirmed facts only', async () => {
@@ -79,7 +79,7 @@ describe('tailorResume', () => {
     const sum: Bullet = { section: 'summary', text: 'Dev con 4+ años de experiencia', factIds: ['new'] };
     const v = await tailorResume({ llm: bullets([sum]), store }, 'o1');
     expect(JSON.stringify(v.doc)).not.toContain('4+');
-    expect(v.dropped).toEqual([sum]);
+    expect(v.dropped).toEqual([{ ...sum, reasons: ['NUMBER_NOT_IN_FACTS:4'] }]);
   });
 });
 
@@ -116,5 +116,16 @@ describe('tailorResume dedupe', () => {
     ]);
     const v = await tailorResume({ llm: bullets([good]), store }, 'o1');
     expect(v.doc.sections.find((s) => s.heading === 'Habilidades')!.list!.sort()).toEqual(['C#', 'Git', 'JUnit (pruebas básicas)']);
+  });
+});
+
+describe('tailorResume dropped reasons', () => {
+  it('keeps the last attempt reasons and does not count removed duplicates as dropped', async () => {
+    const store = setup();
+    const bad: Bullet = { ...good, text: 'Built API for 9000 users' };
+    const llm = new FakeLlm({ bullets: (i) => (i.feedback ? [good, { ...good, text: 'Built API for 3000 users!' }, bad] : [bad]) });
+    const v = await tailorResume({ llm, store }, 'o1');
+    expect(v.dropped).toEqual([{ ...bad, reasons: ['NUMBER_NOT_IN_FACTS:9000'] }]);
+    expect(store.versions.get(v.id)!.dropped).toEqual(v.dropped);
   });
 });

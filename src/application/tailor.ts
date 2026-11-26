@@ -69,7 +69,7 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
       const v = verifyBullet(b, byId);
       if (v.ok) {
         const e = await llm.entails(b, b.factIds.map((id) => byId.get(id)!));
-        if (!e.ok) { v.ok = false; v.reasons.push(...e.unsupported.map((u) => `UNSUPPORTED:${u}`)); }
+        if (!e.ok) { v.ok = false; v.reasons.push(...e.unsupported.map((u) => `UNSUPPORTED: ${u}`)); }
       }
       if (v.ok) ok.push(b); else failed.push({ bullet: b, reasons: v.reasons });
     }
@@ -79,11 +79,11 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
   const base = { requirements: offer.requirements, facts: relevant, language: offer.language };
   const first = await check(await llm.writeBullets(base));
   let good = first.ok;
-  let dropped = first.failed.map((f) => f.bullet);
+  let dropped = first.failed.map((f) => ({ ...f.bullet, reasons: f.reasons }));
   if (first.failed.length) {
     const retry = await check(await llm.writeBullets({ ...base, feedback: first.failed }));
     good = [...good, ...retry.ok];
-    dropped = retry.failed.map((f) => f.bullet);
+    dropped = retry.failed.map((f) => ({ ...f.bullet, reasons: f.reasons }));
   }
 
   good = dedupeBullets(good, (b) => b.parentId ?? byId.get(b.factIds[0])?.parentId);

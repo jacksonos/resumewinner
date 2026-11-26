@@ -8,4 +8,5 @@ export interface Requirement { id: string; text: string; kind: 'must'|'nice'; ke
 export interface Mapping { requirementId: string; coverage: 'covered'|'partial'|'gap'; factIds: string[] }
 export interface FitItem extends Mapping { effective: 'covered'|'partial'|'gap' }
 export interface FitReport { items: FitItem[]; score: number; ceiling: number }
+export type DroppedBullet = Bullet & { reasons: string[] };
 export interface Bullet { section: 'summary'|'experience'|'project'; parentId?: string; text: string; factIds: string[] }
