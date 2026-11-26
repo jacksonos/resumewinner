@@ -55,3 +55,7 @@ export function cleanMarkers(text: string): string {
     .replace(/^[\s,;:]+/, '')
     .trim();
 }
+
+/** Accent/case/punctuation-insensitive form for equality and containment checks. */
+export const normalize = (s: string): string =>
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

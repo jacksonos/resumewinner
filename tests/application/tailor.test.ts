@@ -82,3 +82,39 @@ describe('tailorResume', () => {
     expect(v.dropped).toEqual([sum]);
   });
 });
+
+describe('tailorResume dedupe', () => {
+  const run = async (b: Bullet[]) => tailorResume({ llm: bullets(b), store: setup() }, 'o1');
+  const expBullets = (v: Awaited<ReturnType<typeof run>>) =>
+    v.doc.sections.find((s) => s.heading === 'Experiencia')!.entries![0].bullets;
+
+  it('collapses duplicate bullets under the same role, keeping the one with more facts', async () => {
+    const dup = { ...good, text: 'Built the API for 3000 users!', factIds: ['a1', 'new'] };
+    const v = await run([good, dup]);
+    expect(expBullets(v)).toEqual([dup.text]);
+    expect(v.dropped).toEqual([]);
+  });
+  it('collapses near-duplicates by token overlap', async () => {
+    const near: Bullet = { ...good, text: 'Built API for 3000 users today' };
+    expect(expBullets(await run([good, near]))).toEqual([good.text]);
+  });
+  it('keeps distinct bullets', async () => {
+    const other: Bullet = { ...good, text: 'Mentored two juniors', factIds: ['new'] };
+    expect(expBullets(await run([good, other]))).toEqual([good.text, other.text]);
+  });
+  it('keeps one summary paragraph, the one citing most facts (ties: first)', async () => {
+    const s1: Bullet = { section: 'summary', text: 'Dev backend', factIds: ['new'] };
+    const s2: Bullet = { section: 'summary', text: 'Ingeniero de APIs', factIds: ['new', 'a1'] };
+    const s3: Bullet = { section: 'summary', text: 'Otro resumen', factIds: ['new', 'a1'] };
+    const v = await run([s1, s2, s3]);
+    expect(v.doc.sections.find((s) => s.heading === 'Resumen')!.paragraph).toBe(s2.text);
+  });
+  it('dedupes skills by normalized text and drops items contained in longer ones', async () => {
+    const store = setup();
+    store.facts.upsertMany([
+      fact('s3', 'skill', 'Git'), fact('s4', 'skill', 'git.'), fact('s5', 'skill', 'JUnit'), fact('s6', 'skill', 'JUnit (pruebas básicas)'),
+    ]);
+    const v = await tailorResume({ llm: bullets([good]), store }, 'o1');
+    expect(v.doc.sections.find((s) => s.heading === 'Habilidades')!.list!.sort()).toEqual(['C#', 'Git', 'JUnit (pruebas básicas)']);
+  });
+});

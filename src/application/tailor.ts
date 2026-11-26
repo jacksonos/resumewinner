@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { cleanMarkers } from '../domain/masterMarkers';
+import { cleanMarkers, normalize } from '../domain/masterMarkers';
 import { verifyBullet } from '../domain/verify';
 import type { Bullet, Fact, Period } from '../domain/types';
 import type { Entry, ResumeDoc } from '../domain/resumeDoc';
@@ -9,6 +9,30 @@ const HEADINGS = {
   es: { summary: 'Resumen', experience: 'Experiencia', project: 'Proyectos', education: 'Educación', certification: 'Certificaciones', skill: 'Habilidades', present: 'Actual' },
   en: { summary: 'Summary', experience: 'Experience', project: 'Projects', education: 'Education', certification: 'Certifications', skill: 'Skills', present: 'Present' },
 };
+
+const jaccard = (a: string, b: string) => {
+  const x = new Set(a.split(' ')), y = new Set(b.split(' '));
+  return [...x].filter((t) => y.has(t)).length / new Set([...x, ...y]).size;
+};
+
+/** One summary (most facts, first on ties); same section+parent bullets equal or >=0.8 Jaccard collapse to the one with more facts. */
+function dedupeBullets(bs: Bullet[], parentOf: (b: Bullet) => string | undefined): Bullet[] {
+  const kept: Bullet[] = [];
+  for (const b of bs) {
+    const key = (x: Bullet) => (x.section === 'summary' ? 'summary' : `${x.section}|${parentOf(x)}`);
+    const i = kept.findIndex((k) => key(k) === key(b) && (b.section === 'summary' || jaccard(normalize(k.text), normalize(b.text)) >= 0.8));
+    if (i < 0) kept.push(b);
+    else if (b.factIds.length > kept[i].factIds.length) kept[i] = b;
+  }
+  return kept;
+}
+
+/** Normalized-equal items collapse; an item contained (word-wise) in a longer one is dropped. */
+function dedupeList(items: string[]): string[] {
+  const n = items.map(normalize);
+  return items.filter((_, i) =>
+    n.findIndex((x) => x === n[i]) === i && !n.some((y) => y.length > n[i].length && ` ${y} `.includes(` ${n[i]} `)));
+}
 
 const dateline = (p: Period | undefined, present: string) => (p ? `${p.start} – ${p.end ?? present}` : undefined);
 
@@ -62,6 +86,8 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
     dropped = retry.failed.map((f) => f.bullet);
   }
 
+  good = dedupeBullets(good, (b) => b.parentId ?? byId.get(b.factIds[0])?.parentId);
+
   // assemble deterministically
   const entriesFor = (type: 'role' | 'project', section: 'experience' | 'project'): Entry[] =>
     confirmed
@@ -75,7 +101,7 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
           .map((b) => b.text),
       }))
       .filter((e) => type === 'role' || e.bullets.length > 0);
-  const list = (type: Fact['type']) => confirmed.filter((f) => f.type === type).map((f) => cleanMarkers(f.text));
+  const list = (type: Fact['type']) => dedupeList(confirmed.filter((f) => f.type === type).map((f) => cleanMarkers(f.text)));
 
   const summary = good.filter((b) => b.section === 'summary').map((b) => b.text).join(' ');
   const sections: ResumeDoc['sections'] = [];
