@@ -35,6 +35,7 @@ describe.skipIf(!hasKey)('Synthetic intermediate candidate golden (real model)',
       const count = (s: string) => factsAfterImport.filter((f) => f.status === s).length;
       const counts = { confirmed: count('confirmed'), unverified: count('unverified'), gap: count('gap') };
       report.factCounts = counts;
+      report.facts = factsAfterImport.map((f) => ({ id: f.id, type: f.type, text: f.text, source: f.source, status: f.status }));
       expect(counts.unverified, `fact counts ${JSON.stringify(counts)}`).toBeGreaterThanOrEqual(1);
       expect(counts.gap, `fact counts ${JSON.stringify(counts)}`).toBeGreaterThanOrEqual(1);
 
