@@ -54,7 +54,7 @@ describe.skipIf(!hasKey)('Synthetic intermediate candidate golden (real model)',
       phase('tailor1');
       const md1 = toMarkdown(v1.doc);
       mds.push(md1);
-      report.dropped1 = v1.dropped.map((b) => ({ text: b.text, factIds: b.factIds }));
+      report.dropped1 = v1.dropped.map((b) => ({ text: b.text, factIds: b.factIds, reasons: b.reasons }));
       const confirmedAtV1 = new Set(store.facts.all().filter((f) => f.status === 'confirmed').map((f) => f.id));
       const blocked = factsAfterImport.filter((f) => f.status !== 'confirmed');
 
@@ -71,7 +71,8 @@ describe.skipIf(!hasKey)('Synthetic intermediate candidate golden (real model)',
       const v2 = await tailorResume(deps, a2.offerId);
       phase('tailor2');
       mds.push(toMarkdown(v2.doc));
-      report.dropped2 = v2.dropped.map((b) => ({ text: b.text, factIds: b.factIds }));
+      const docs = [v1.doc, v2.doc];
+      report.dropped2 = v2.dropped.map((b) => ({ text: b.text, factIds: b.factIds, reasons: b.reasons }));
       const final = store.facts.all();
       report.factCountsFinal = {
         confirmed: final.filter((f) => f.status === 'confirmed').length,
@@ -104,6 +105,23 @@ describe.skipIf(!hasKey)('Synthetic intermediate candidate golden (real model)',
       const s2 = `score1=${score1} score2=${a2.fit.score} ceiling2=${a2.fit.ceiling}`;
       expect(a2.fit.score, s2).toBeGreaterThanOrEqual(score1);
       expect(a2.fit.ceiling, s2).toBeGreaterThanOrEqual(a2.fit.score);
+
+      expect(a2.fit.score, `score2=${a2.fit.score} ceiling1=${ceiling1}`).toBe(ceiling1);
+      mds.forEach((md, n) => {
+        expect(md, `v${n + 1} leaks a marker`).not.toMatch(/por confirmar/i);
+        expect(md, `v${n + 1} leaks a marker`).not.toContain('[VERIFICAR]');
+      });
+      const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      docs.forEach((d, n) => {
+        for (const sec of d.sections) {
+          const texts = [...(sec.paragraph ? [sec.paragraph] : []), ...(sec.list ?? [])].map(norm);
+          expect(new Set(texts).size, `v${n + 1} duplicate in "${sec.heading}": ${JSON.stringify(texts)}`).toBe(texts.length);
+          for (const e of sec.entries ?? []) {
+            const b = e.bullets.map(norm);
+            expect(new Set(b).size, `v${n + 1} duplicate bullets in "${e.title}": ${JSON.stringify(b)}`).toBe(b.length);
+          }
+        }
+      });
 
       const periods = factsAfterImport.filter((f) => f.type === 'role' && f.period).map((f) => f.period!);
       const months = unionMonths(periods, NOW);
