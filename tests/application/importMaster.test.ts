@@ -31,6 +31,43 @@ describe('importMaster', () => {
     expect(d.store.facts.all()).toHaveLength(3);
     expect(d.store.facts.get(id)!.status).toBe('gap');
   });
+  describe('deterministic markers (LLM drops markers and gaps)', () => {
+    const md = ['# Ana', '## Habilidades', '- Java 17', '- AWS S3 (por confirmar)', '## Educación', '- Next.js (curso) [VERIFICAR]',
+      '## Brechas conocidas', '- .NET', '- Kafka'].join('\n');
+    const lossy: ExtractedFact[] = [
+      { type: 'skill', text: 'Java 17', section: 'Habilidades', tags: [] },
+      { type: 'skill', text: 'Experiencia con AWS S3', section: 'Habilidades', tags: [] },
+      { type: 'certification', text: 'Next.js (curso)', section: 'Educación', tags: [] },
+      { type: 'skill', text: 'Kafka', section: 'Limitaciones', tags: [] }, // gap section reworded
+    ];
+    const mk = () => ({ store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: lossy } }) });
+    const status = (d: ReturnType<typeof mk>, text: string) => d.store.facts.all().filter((f) => f.text.includes(text));
+
+    it('demotes flagged claims, keeps gaps and unrelated facts right', async () => {
+      const d = mk();
+      await importMaster(d, md);
+      expect(status(d, 'Java 17').map((f) => f.status)).toEqual(['confirmed']);
+      expect(status(d, 'AWS S3').map((f) => f.status)).toEqual(['unverified']);
+      expect(status(d, 'Next.js').map((f) => f.status)).toEqual(['unverified']);
+      expect(status(d, 'Kafka').map((f) => f.status)).toEqual(['gap']);
+      const net = status(d, '.NET');
+      expect(net).toHaveLength(1);
+      expect(net[0]).toMatchObject({ status: 'gap', type: 'skill', source: 'Brechas conocidas' });
+    });
+    it('adds missing flagged claims as unverified and is idempotent', async () => {
+      const d = { store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: [lossy[0]] } }) };
+      await importMaster(d, md);
+      expect(d.store.facts.all().filter((f) => f.status === 'unverified').map((f) => [f.type, f.text]).sort())
+        .toEqual([['education', 'Next.js (curso)'], ['skill', 'AWS S3']]);
+      const n = d.store.facts.all().length;
+      const id = d.store.facts.all().find((f) => f.text === 'AWS S3')!.id;
+      d.store.facts.setStatus(id, 'confirmed');
+      const r = await importMaster(d, md);
+      expect(r.added).toBe(0);
+      expect(d.store.facts.all()).toHaveLength(n);
+      expect(d.store.facts.get(id)!.status).toBe('confirmed');
+    });
+  });
   it('factId normalizes text', () => {
     expect(factId('skill', ' C#  ')).toBe(factId('skill', 'c#'));
     expect(factId('skill', 'C#')).toHaveLength(12);
