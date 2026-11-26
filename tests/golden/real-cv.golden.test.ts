@@ -15,10 +15,13 @@ import { unionMonths } from '@/domain/period';
 const masterPath = resolve(__dirname, '../../../master-cv-repo/master-cv-es.md');
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.OPENROUTER_API_KEY);
 const hasMaster = existsSync(masterPath);
-if (hasKey && !hasMaster) console.warn(`golden skipped: master not found at ${masterPath}`);
+// Explicit opt-in: this test sends the real CV to the configured model provider.
+const optIn = process.env.GOLDEN_REAL_CV === '1';
+if (hasKey && !optIn) console.warn('real-CV golden skipped: set GOLDEN_REAL_CV=1 to send your real CV to the model provider');
+else if (hasKey && !hasMaster) console.warn(`golden skipped: master not found at ${masterPath}`);
 
-// Real model, real SQLite (in memory). Skipped without a key or without the master file.
-describe.skipIf(!hasKey || !hasMaster)('Acme golden (real model)', () => {
+// Real model, real SQLite (in memory). Skipped without a key, without the master file or without GOLDEN_REAL_CV=1.
+describe.skipIf(!hasKey || !hasMaster || !optIn)('Acme golden (real model)', () => {
   it('keeps the honesty and scoring invariants', async () => {
     const store = openStore(':memory:');
     const inner = selectProvider(process.env) === 'openrouter' ? createOpenRouterLlm({}) : createAnthropicLlm({});
