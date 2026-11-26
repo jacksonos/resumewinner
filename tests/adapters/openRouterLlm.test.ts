@@ -53,6 +53,29 @@ describe('createOpenRouterLlm', () => {
     expect(body.messages[1].content).toBe('raw');
   });
 
+  describe('base URL', () => {
+    const urlFor = async (opts: { baseUrl?: string }) => {
+      const f = fake(() => reply(JSON.stringify(offer)));
+      await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch, ...opts }).extractOffer('raw');
+      return f.sent().url;
+    };
+    it('defaults to openrouter.ai when nothing is set', async () => {
+      vi.stubEnv('OPENROUTER_BASE_URL', '');
+      expect(await urlFor({})).toBe('https://openrouter.ai/api/v1/chat/completions');
+    });
+    it('uses opts.baseUrl', async () => {
+      expect(await urlFor({ baseUrl: 'http://127.0.0.1:8787/v1' })).toBe('http://127.0.0.1:8787/v1/chat/completions');
+    });
+    it('uses OPENROUTER_BASE_URL, and opts wins over env', async () => {
+      vi.stubEnv('OPENROUTER_BASE_URL', 'http://proxy.local/v1');
+      expect(await urlFor({})).toBe('http://proxy.local/v1/chat/completions');
+      expect(await urlFor({ baseUrl: 'http://other/v1' })).toBe('http://other/v1/chat/completions');
+    });
+    it('strips trailing slashes', async () => {
+      expect(await urlFor({ baseUrl: 'http://x/v1//' })).toBe('http://x/v1/chat/completions');
+    });
+  });
+
   it('uses the reason model for mapRequirements, writeBullets and entails', async () => {
     const outs = [
       { mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: ['f1'] }] },

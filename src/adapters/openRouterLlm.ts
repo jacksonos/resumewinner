@@ -3,21 +3,22 @@ import type { LlmPort } from '../application/ports';
 import { prompts } from './llm/prompts';
 import { bulletsSchema, entailsSchema, mappingsSchema, masterSchema, offerSchema } from './llm/schemas';
 
-const URL = 'https://openrouter.ai/api/v1/chat/completions';
+const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
 
 const RETRYABLE = new Set([429, 502, 503]);
 const MAX_ATTEMPTS = 3;
 
 /** Models change on OpenRouter; verify slugs on openrouter.ai/models. */
 export function createOpenRouterLlm(opts: {
-  apiKey?: string; fetch?: typeof fetch; models?: { extract?: string; reason?: string }; structured?: 'tools' | 'json_schema';
+  apiKey?: string; baseUrl?: string; fetch?: typeof fetch; models?: { extract?: string; reason?: string }; structured?: 'tools' | 'json_schema';
   sleep?: (ms: number) => Promise<void>;
 }): LlmPort {
   const structured = opts.structured ?? (process.env.OPENROUTER_STRUCTURED === 'json_schema' ? 'json_schema' : 'tools');
   const e = process.env.OPENROUTER_REASONING_EFFORT;
   const effort = e === 'low' || e === 'medium' || e === 'high' ? e : undefined;
   const apiKey = opts.apiKey ?? process.env.OPENROUTER_API_KEY;
-  const doFetch = opts.fetch ?? fetch;
+  const url = `${(opts.baseUrl || process.env.OPENROUTER_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '')}/chat/completions`;
+  const doFetch =opts.fetch ?? fetch;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const extract = opts.models?.extract || process.env.OPENROUTER_MODEL_EXTRACT || 'anthropic/claude-haiku-4.5';
   const reason = opts.models?.reason || process.env.OPENROUTER_MODEL_REASON || 'anthropic/claude-sonnet-4.5';
@@ -47,7 +48,7 @@ export function createOpenRouterLlm(opts: {
       let failure: string;
       let retryAfter: number | undefined;
       try {
-        res = await doFetch(URL, {
+        res = await doFetch(url, {
           method: 'POST',
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
           body: payload,
