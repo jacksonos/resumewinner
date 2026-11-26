@@ -4,6 +4,7 @@ const MAP: Record<string, number> = {
   BAD_REQUEST: 400,
   LLM_NOT_CONFIGURED: 503,
   OFFER_NOT_FOUND: 404,
+  LLM_UPSTREAM_ERROR: 502,
   VERSION_NOT_FOUND: 404,
   FACT_NOT_FOUND: 404,
   QUESTION_NOT_FOUND: 404,
@@ -15,7 +16,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
   try {
     return await fn();
   } catch (e) {
-    const code = e instanceof Error ? e.message : '';
+    const code = e instanceof Error ? e.message.split(':')[0]! : ''; // 'LLM_UPSTREAM_ERROR: 401' -> code only
     if (code in MAP) return Response.json({ error: code }, { status: MAP[code] });
     console.error(e);
     return Response.json({ error: 'INTERNAL_ERROR', message: 'Something went wrong.' }, { status: 500 });

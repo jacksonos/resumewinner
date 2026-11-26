@@ -1,5 +1,6 @@
 import { createAnthropicLlm } from '@/adapters/anthropicLlm';
 import { cachedLlm } from '@/adapters/cachedLlm';
+import { createOpenRouterLlm } from '@/adapters/openRouterLlm';
 import { openStore } from '@/adapters/sqlite/db';
 import { toDocx } from '@/adapters/render/docx';
 import { toHtml } from '@/adapters/render/html';
@@ -8,6 +9,12 @@ import { toPdf } from '@/adapters/render/pdf';
 import type { ExportDeps } from '@/application/exportVersion';
 import type { LlmPort, Store } from '@/application/ports';
 
+export function selectProvider(env: Record<string, string | undefined>): 'openrouter' | 'anthropic' {
+  const p = env.LLM_PROVIDER;
+  if (p === 'openrouter' || p === 'anthropic') return p;
+  return env.OPENROUTER_API_KEY ? 'openrouter' : 'anthropic';
+}
+
 export interface Deps { store: Store; llm: LlmPort; exportsDir: string }
 
 let deps: Deps | undefined;
@@ -15,7 +22,8 @@ let deps: Deps | undefined;
 export function getDeps(): Deps {
   if (!deps) {
     const store = openStore('data/vault.db');
-    deps = { store, llm: cachedLlm(createAnthropicLlm({}), store.cache), exportsDir: 'data/exports' };
+    const inner = selectProvider(process.env) === 'openrouter' ? createOpenRouterLlm({}) : createAnthropicLlm({});
+    deps = { store, llm: cachedLlm(inner, store.cache), exportsDir: 'data/exports' };
   }
   return deps;
 }

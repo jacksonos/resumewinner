@@ -12,6 +12,11 @@ describe('handle', () => {
     expect(r.status).toBe(status);
     expect(await r.json()).toEqual({ error: code });
   });
+  it('LLM_UPSTREAM_ERROR with status suffix -> 502 with only the code', async () => {
+    const r = await run('LLM_UPSTREAM_ERROR: 401');
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ error: 'LLM_UPSTREAM_ERROR' });
+  });
   it('unknown error -> generic 500 without the message', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const r = await run('secret db path /x/y');
