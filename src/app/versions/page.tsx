@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 interface Row { id: string; offerId: string; createdAt: string; title: string; company: string; dropped: number }
@@ -10,14 +11,14 @@ export default function Versions() {
   return (
     <main>
       <h1>Versions</h1>
-      {!rows ? <p>Loading...</p> : rows.length === 0 ? <p>No versions yet. <a href="/offers/new">Analyze an offer</a>.</p> : (
+      {!rows ? <p>Loading...</p> : rows.length === 0 ? <p>No versions yet. <Link href="/offers/new">Analyze an offer</Link>.</p> : (
         <table border={1} cellPadding={4}>
           <thead><tr><th>Date</th><th>Offer</th><th>Dropped bullets</th><th>Download</th></tr></thead>
           <tbody>
             {rows.map((v) => (
               <tr key={v.id}>
                 <td>{v.createdAt.slice(0, 16).replace('T', ' ')}</td>
-                <td><a href={`/offers/${v.offerId}`}>{v.title} - {v.company}</a></td>
+                <td><Link href={`/offers/${v.offerId}`}>{v.title} - {v.company}</Link></td>
                 <td>{v.dropped}</td>
                 <td>
                   {(['md', 'docx', 'pdf'] as const).map((f) => (
