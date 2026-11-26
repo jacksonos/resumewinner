@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { toMarkdown } from '@/adapters/render/markdown';
+import { toHtml } from '@/adapters/render/html';
 import type { ResumeDoc } from '@/domain/resumeDoc';
 
 export const doc: ResumeDoc = {
@@ -45,5 +46,16 @@ Builds & ships <web> apps.
 - C#
 - SQL
 `);
+  });
+});
+
+describe('toHtml', () => {
+  const h = toHtml(doc);
+  it('has no table or img, escapes text, links contact markdown', () => {
+    expect(h).not.toMatch(/<table|<img/i);
+    expect(h).toContain('Builds &amp; ships &lt;web&gt; apps.');
+    expect(h).toContain('<a href="https://linkedin.com/in/ana">LinkedIn</a>');
+    expect(h).toContain('Cut costs 30%');
+    expect(h).toContain('@page');
   });
 });
