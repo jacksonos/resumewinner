@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { toMarkdown } from '@/adapters/render/markdown';
 import { toHtml } from '@/adapters/render/html';
+import { toDocx } from '@/adapters/render/docx';
+import { unzipSync, strFromU8 } from 'fflate';
 import type { ResumeDoc } from '@/domain/resumeDoc';
 
 export const doc: ResumeDoc = {
@@ -57,5 +59,22 @@ describe('toHtml', () => {
     expect(h).toContain('<a href="https://linkedin.com/in/ana">LinkedIn</a>');
     expect(h).toContain('Cut costs 30%');
     expect(h).toContain('@page');
+  });
+});
+
+describe('toDocx', () => {
+  it('is a zip whose document.xml has name, bullets, hyperlink, tab and numbering', async () => {
+    const buf = await toDocx(doc);
+    expect(buf.subarray(0, 2).toString()).toBe('PK');
+    const files = unzipSync(new Uint8Array(buf));
+    const xml = strFromU8(files['word/document.xml']);
+    for (const t of ['Ana Rivera', 'Built API', 'Cut costs 30%', 'Wrote tests', 'C#', 'SQL', '2025-01 - Present', 'LinkedIn'])
+      expect(xml).toContain(t);
+    expect(xml).toContain('<w:hyperlink');
+    expect(xml).toContain('w:val="right"');
+    expect(xml).toContain('<w:numPr>');
+    expect(xml).toContain('1F4E79');
+    expect(strFromU8(files['word/styles.xml'])).toContain('Calibri');
+    expect(xml).not.toContain('[LinkedIn]');
   });
 });
