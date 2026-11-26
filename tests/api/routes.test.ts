@@ -12,6 +12,9 @@ import { GET as factsGet } from '@/app/api/facts/route';
 import { PATCH as factPatch } from '@/app/api/facts/[id]/route';
 import { GET as interviewGet } from '@/app/api/interview/route';
 import { POST as answerPost } from '@/app/api/interview/answer/route';
+import { POST as offersPost } from '@/app/api/offers/route';
+import { GET as offerGet } from '@/app/api/offers/[id]/route';
+import { POST as tailorPost } from '@/app/api/offers/[id]/tailor/route';
 
 const profile = { name: 'Ana', headline: 'Dev', contactLine: 'x@y.z' };
 const master: Canned['master'] = {
@@ -86,5 +89,47 @@ describe('interview', () => {
   it('rejects bad actions and unknown questions', async () => {
     expect((await answerPost(json('POST', { questionId: 'x', action: 'dance' }))).status).toBe(400);
     expect((await answerPost(json('POST', { questionId: 'nope', action: 'confirm' }))).status).toBe(404);
+  });
+});
+
+const offer = {
+  title: 'Dev', company: 'Acme', language: 'es',
+  requirements: [{ text: 'Next.js', kind: 'must' as const, keywords: ['next.js'] }],
+};
+
+describe('offers', () => {
+  it('blank offer -> 400 EMPTY_OFFER and nothing stored', async () => {
+    const r = await offersPost(json('POST', { raw: '   ' }));
+    expect(r.status).toBe(400);
+    expect(await r.json()).toEqual({ error: 'EMPTY_OFFER' });
+    expect(deps.store.offers.list()).toEqual([]);
+  });
+  it('zero requirements -> 400 NO_REQUIREMENTS and nothing persisted', async () => {
+    setup({ master, offer: { ...offer, requirements: [] } });
+    const r = await offersPost(json('POST', { raw: 'some offer' }));
+    expect(r.status).toBe(400);
+    expect(await r.json()).toEqual({ error: 'NO_REQUIREMENTS' });
+    expect(deps.store.offers.list()).toEqual([]);
+  });
+  it('missing key -> 503 LLM_NOT_CONFIGURED, facts still 200', async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    deps.llm = createAnthropicLlm({});
+    const r = await offersPost(json('POST', { raw: 'some offer' }));
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ error: 'LLM_NOT_CONFIGURED' });
+    expect((await factsGet(get())).status).toBe(200);
+  });
+  it('analyzes, fetches and tailors an offer; unknown offer -> 404', async () => {
+    setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Orbit')] }] });
+    await importPost(json('POST', { markdown: '# md' }));
+    const { offerId, fit } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
+    expect(fit.score).toBe(100);
+    const saved = await (await offerGet(get(), ctx(offerId))).json();
+    expect(saved.offer.company).toBe('Acme');
+    const t = await tailorPost(json('POST', {}), ctx(offerId));
+    expect(t.status).toBe(200);
+    expect((await t.json()).offerId).toBe(offerId);
+    expect((await offerGet(get(), ctx('nope'))).status).toBe(404);
+    expect((await tailorPost(json('POST', {}), ctx('nope'))).status).toBe(404);
   });
 });
