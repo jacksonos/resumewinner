@@ -136,6 +136,68 @@ describe('createOpenRouterLlm', () => {
     });
   });
 
+  describe('retry', () => {
+    const ok = () => reply(JSON.stringify(offer));
+    const status = (s: number, headers?: Record<string, string>) => () => new Response(`body-secret ${KEY}`, { status: s, headers });
+    function seq(...steps: (() => Response | Error)[]) {
+      let i = 0;
+      const f = vi.fn(async () => {
+        const r = steps[Math.min(i++, steps.length - 1)]!();
+        if (r instanceof Error) throw r;
+        return r;
+      });
+      return { fetch: f as unknown as typeof fetch, calls: f };
+    }
+    const mk = (fetch: typeof globalThis.fetch, sleep: (ms: number) => Promise<void>) => createOpenRouterLlm({ apiKey: KEY, fetch, sleep });
+
+    it('429 then 200 succeeds after sleeping 1000ms', async () => {
+      const s = seq(status(429), ok);
+      const sleep = vi.fn(async () => {});
+      expect(await mk(s.fetch, sleep).extractOffer('r')).toEqual(offer);
+      expect(sleep.mock.calls).toEqual([[1000]]);
+      expect(s.calls).toHaveBeenCalledTimes(2);
+    });
+
+    it('backs off 1s then 2s, and a 502/503 and network error are retried too', async () => {
+      const s = seq(status(502), () => new Error('socket hang up'), ok);
+      const sleep = vi.fn(async () => {});
+      expect(await mk(s.fetch, sleep).extractOffer('r')).toEqual(offer);
+      expect(sleep.mock.calls).toEqual([[1000], [2000]]);
+      const t = seq(status(503), ok);
+      expect(await mk(t.fetch, vi.fn(async () => {})).extractOffer('r')).toEqual(offer);
+    });
+
+    it('three 429 -> LLM_UPSTREAM_ERROR: 429 with no key or body', async () => {
+      const s = seq(status(429));
+      const err = (await mk(s.fetch, async () => {}).extractOffer('r').catch((e: Error) => e)) as Error;
+      expect(err.message).toBe('LLM_UPSTREAM_ERROR: 429');
+      expect(err.message).not.toContain(KEY);
+      expect(err.message).not.toContain('body-secret');
+      expect(s.calls).toHaveBeenCalledTimes(3);
+    });
+
+    it('persistent network errors -> LLM_UPSTREAM_ERROR: network after 3 attempts', async () => {
+      const s = seq(() => new Error(`fail ${KEY}`));
+      await expect(mk(s.fetch, async () => {}).extractOffer('r')).rejects.toThrow(/^LLM_UPSTREAM_ERROR: network$/);
+      expect(s.calls).toHaveBeenCalledTimes(3);
+    });
+
+    it('honours a numeric Retry-After and caps it at 30s', async () => {
+      const sleep = vi.fn(async () => {});
+      await mk(seq(status(429, { 'Retry-After': '5' }), ok).fetch, sleep).extractOffer('r');
+      await mk(seq(status(429, { 'Retry-After': '999' }), ok).fetch, sleep).extractOffer('r');
+      expect(sleep.mock.calls).toEqual([[5000], [30000]]);
+    });
+
+    it('401 and 500 are not retried', async () => {
+      for (const code of [401, 500]) {
+        const s = seq(status(code));
+        await expect(mk(s.fetch, async () => {}).extractOffer('r')).rejects.toThrow(`LLM_UPSTREAM_ERROR: ${code}`);
+        expect(s.calls).toHaveBeenCalledTimes(1);
+      }
+    });
+  });
+
   it('default models come from env, then built-in defaults', async () => {
     vi.stubEnv('OPENROUTER_MODEL_EXTRACT', 'env/extract');
     vi.stubEnv('OPENROUTER_MODEL_REASON', '');

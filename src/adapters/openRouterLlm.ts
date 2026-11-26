@@ -5,27 +5,27 @@ import { bulletsSchema, entailsSchema, mappingsSchema, masterSchema, offerSchema
 
 const URL = 'https://openrouter.ai/api/v1/chat/completions';
 
+const RETRYABLE = new Set([429, 502, 503]);
+const MAX_ATTEMPTS = 3;
+
 /** Models change on OpenRouter; verify slugs on openrouter.ai/models. */
 export function createOpenRouterLlm(opts: {
   apiKey?: string; fetch?: typeof fetch; models?: { extract?: string; reason?: string }; structured?: 'tools' | 'json_schema';
+  sleep?: (ms: number) => Promise<void>;
 }): LlmPort {
   const structured = opts.structured ?? (process.env.OPENROUTER_STRUCTURED === 'json_schema' ? 'json_schema' : 'tools');
   const e = process.env.OPENROUTER_REASONING_EFFORT;
   const effort = e === 'low' || e === 'medium' || e === 'high' ? e : undefined;
   const apiKey = opts.apiKey ?? process.env.OPENROUTER_API_KEY;
   const doFetch = opts.fetch ?? fetch;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const extract = opts.models?.extract || process.env.OPENROUTER_MODEL_EXTRACT || 'anthropic/claude-haiku-4.5';
   const reason = opts.models?.reason || process.env.OPENROUTER_MODEL_REASON || 'anthropic/claude-sonnet-4.5';
 
   async function call<S extends z.ZodType>(method: string, model: string, system: string, user: unknown, schema: S): Promise<z.infer<S>> {
     if (!apiKey) throw new Error('LLM_NOT_CONFIGURED');
     const jsonSchema = z.toJSONSchema(schema);
-    let res: Response;
-    try {
-      res = await doFetch(URL, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+    const payload = JSON.stringify({
           model,
           max_tokens: 16384, // reasoning tokens count against this
           temperature: 0,
@@ -41,12 +41,29 @@ export function createOpenRouterLlm(opts: {
             { role: 'system', content: system },
             { role: 'user', content: typeof user === 'string' ? user : JSON.stringify(user) },
           ],
-        }),
-      });
-    } catch {
-      throw new Error('LLM_UPSTREAM_ERROR: network'); // never forward the cause: it could echo request details
+    });
+    let res: Response | undefined;
+    for (let attempt = 1; ; attempt++) {
+      let failure: string;
+      let retryAfter: number | undefined;
+      try {
+        res = await doFetch(URL, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: payload,
+        });
+        if (res.ok) break;
+        failure = String(res.status);
+        if (!RETRYABLE.has(res.status)) throw new Error(`LLM_UPSTREAM_ERROR: ${failure}`);
+        const ra = Number(res.headers.get('retry-after'));
+        if (Number.isFinite(ra) && ra > 0) retryAfter = ra * 1000;
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('LLM_UPSTREAM_ERROR')) throw err;
+        failure = 'network'; // never forward the cause: it could echo request details
+      }
+      if (attempt >= MAX_ATTEMPTS) throw new Error(`LLM_UPSTREAM_ERROR: ${failure}`);
+      await sleep(Math.min(retryAfter ?? 1000 * 2 ** (attempt - 1), 30_000));
     }
-    if (!res.ok) throw new Error(`LLM_UPSTREAM_ERROR: ${res.status}`);
     const bad = () => new Error(`LLM_BAD_OUTPUT: ${method}`);
     const body: unknown = await res.json().catch(() => null);
     const msg = (body as { choices?: { message?: { content?: unknown; tool_calls?: { function?: { arguments?: unknown } }[] } }[] } | null)?.choices?.[0]?.message;
