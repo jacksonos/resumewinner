@@ -20,6 +20,7 @@ npm run dev
 ### LLM provider
 
 - OpenRouter: set `OPENROUTER_API_KEY`. It is used automatically when it is the only key set; `LLM_PROVIDER=openrouter|anthropic` forces one.
+- Endpoint: `OPENROUTER_BASE_URL` points the same client at any OpenAI-compatible chat completions API (LiteLLM, a local proxy); default `https://openrouter.ai/api/v1`.
 - Models: `OPENROUTER_MODEL_EXTRACT` (extraction, default `anthropic/claude-haiku-4.5`) and `OPENROUTER_MODEL_REASON` (mapping, bullets, verification, default `anthropic/claude-sonnet-4.5`). Slugs change over time: verify them on openrouter.ai/models.
 - Privacy: OpenRouter forwards your prompts (your CV facts and the offers) to the model provider you choose. Check the data and logging policy in your OpenRouter settings and on the model's page before importing real data.
 
