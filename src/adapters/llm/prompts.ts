@@ -3,7 +3,7 @@ const GROUNDED = 'Use only the provided facts; never add numbers, technologies, 
 export const prompts = {
   extractMaster:
     'Extract the candidate profile and every atomic fact (role, skill, project, education, certification, metric, achievement) from this master CV markdown. ' +
-    'For each fact set `section` to the exact markdown heading the line came from. Copy text faithfully; do not invent or embellish anything. Periods are YYYY-MM, end null if current.',
+    'For each fact set `section` to the exact markdown heading the line came from. Copy text faithfully; do not invent or embellish anything. Keep "[VERIFICAR]" and "por confirmar" verbatim in the fact text. Also extract every item listed under a "Brechas" or gaps heading as a skill fact, with section = that heading. Periods are YYYY-MM, end null if current.',
   extractOffer:
     'Extract the job title, company, the offer language (ISO code such as "es" or "en") and the requirements from this job offer. ' +
     'Each requirement is one atomic skill or condition, kind "must" if required and "nice" if desirable, with a few lowercase keywords. Do not invent requirements.',
