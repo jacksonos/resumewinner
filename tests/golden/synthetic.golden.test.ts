@@ -61,7 +61,7 @@ describe.skipIf(!hasKey)('Synthetic intermediate candidate golden (real model)',
       const questions = buildQuestions(factsAfterImport, findings);
       report.questions = questions.length;
       const confirmQs = questions.filter((q) => q.kind === 'confirm');
-      for (const q of confirmQs) applyAnswer(store, q, { action: 'confirm' });
+      for (const q of confirmQs) applyAnswer(store, q, { questionId: q.id, action: 'confirm' });
       phase('interview');
 
       const a2 = await analyzeOffer(deps, jd);
