@@ -1,0 +1,47 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createAnthropicLlm } from '@/adapters/anthropicLlm';
+import { cachedLlm } from '@/adapters/cachedLlm';
+import { toMarkdown } from '@/adapters/render/markdown';
+import { openStore } from '@/adapters/sqlite/db';
+import { analyzeOffer } from '@/application/analyzeOffer';
+import { importMaster } from '@/application/importMaster';
+import { tailorResume } from '@/application/tailor';
+import { unionMonths } from '@/domain/period';
+
+const masterPath = resolve(__dirname, '../../../master-cv-repo/master-cv-es.md');
+const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
+const hasMaster = existsSync(masterPath);
+if (hasKey && !hasMaster) console.warn(`golden skipped: master not found at ${masterPath}`);
+
+// Real model, real SQLite (in memory). Skipped without a key or without the master file.
+describe.skipIf(!hasKey || !hasMaster)('Acme golden (real model)', () => {
+  it('keeps the honesty and scoring invariants', async () => {
+    const store = openStore(':memory:');
+    const deps = { store, llm: cachedLlm(createAnthropicLlm({}), store.cache) };
+
+    await importMaster(deps, readFileSync(masterPath, 'utf8'));
+    const jd = readFileSync(resolve(__dirname, 'fixtures/job-offer-fullstack-dotnet.txt'), 'utf8');
+    const { offerId, fit } = await analyzeOffer(deps, jd);
+
+    expect(fit.score).toBeGreaterThanOrEqual(55);
+    expect(fit.score).toBeLessThanOrEqual(80);
+    expect(fit.ceiling).toBeGreaterThanOrEqual(fit.score);
+
+    const md = toMarkdown((await tailorResume(deps, offerId)).doc);
+    expect(md).not.toMatch(/4\+/);
+    expect(md).not.toContain('Java 25');
+
+    const facts = store.facts.all();
+    const nextFacts = facts.filter((f) => /next\.?js/i.test(f.text));
+    if (!nextFacts.some((f) => f.status === 'confirmed')) expect(md).not.toContain('Next.js');
+
+    const periods = facts.filter((f) => f.type === 'role' && f.period).map((f) => f.period!);
+    const months = unionMonths(periods, '2026-11');
+    expect([44, 45], `measured unionMonths = ${months} over ${JSON.stringify(periods)}`).toContain(months);
+
+    const again = await analyzeOffer(deps, jd);
+    expect(again.fit).toEqual(fit);
+  }, 600_000);
+});
