@@ -23,6 +23,12 @@ npm run dev
 - Models: `OPENROUTER_MODEL_EXTRACT` (extraction, default `anthropic/claude-haiku-4.5`) and `OPENROUTER_MODEL_REASON` (mapping, bullets, verification, default `anthropic/claude-sonnet-4.5`). Slugs change over time: verify them on openrouter.ai/models.
 - Privacy: OpenRouter forwards your prompts (your CV facts and the offers) to the model provider you choose. Check the data and logging policy in your OpenRouter settings and on the model's page before importing real data.
 
+### Using a free model (example: nvidia/nemotron-3-ultra-550b-a55b:free)
+
+- Set `OPENROUTER_MODEL_EXTRACT` and `OPENROUTER_MODEL_REASON` to the slug. Structured output uses a forced tool call by default (`OPENROUTER_STRUCTURED=tools`), because this model does not list `response_format` among its supported parameters. `OPENROUTER_REASONING_EFFORT=low|medium|high` is optional.
+- The free tier is rate limited. Calls are retried up to 3 times with backoff on 429/502/503, so tailoring (one verification call per bullet) can be slow.
+- The data policy for this free endpoint was not stated on its page, so prompts may be logged or used by the provider. Check your OpenRouter privacy settings before using real CV data.
+
 ## Flow
 
 import master (markdown) -> confirm facts in the interview -> paste an offer -> fit report -> tailor -> export (md, docx, pdf).
@@ -49,5 +55,6 @@ Everything lives in `./data` (SQLite and exports) and is git-ignored. The delete
 
 - The golden test has NOT been run against the real model yet: no API key was available while building. The expected score range (55-80) and 44-45 months of experience are unverified numbers.
 - The OpenRouter path has not been exercised against the real service (no key here); it is covered only by tests with an injected `fetch`. Strict `json_schema` support varies by model on OpenRouter.
+- The nvidia/nemotron-3-ultra-550b-a55b:free model and the tool-call path have not been exercised against the real service by the build; the request shape follows the model's published supported parameters.
 - The docx layout has not been visually checked in Word.
 - The PDF route is not covered by an automated test.
