@@ -55,6 +55,6 @@ Desarrolladora backend con casi cuatro años de experiencia en aplicaciones web 
 
 ## Brechas conocidas
 
-- .NET
-- MongoDB
-- Kafka
+- .NET: no tengo experiencia con .NET ni C#.
+- MongoDB: no he trabajado con bases de datos NoSQL como MongoDB.
+- Kafka: no he usado Kafka ni mensajería asíncrona.
