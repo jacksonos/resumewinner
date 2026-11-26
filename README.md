@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Career Vault
 
-## Getting Started
+A local app that keeps a vault of your career facts and uses it to tailor a resume to each job offer, without inventing anything.
 
-First, run the development server:
+## Honesty rule
 
-```bash
+- Unconfirmed facts never appear in a resume. Only facts with status `confirmed` are used, and every generated bullet must cite the facts that support it and pass a verifier.
+- Scores are deterministic. The model only extracts requirements and maps them to facts; the fit score and its honest ceiling are computed in code from those mappings.
+
+## Setup
+
+Node 22.
+
+```
+npm install
+cp .env.example .env.local   # set ANTHROPIC_API_KEY
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Flow
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+import master (markdown) -> confirm facts in the interview -> paste an offer -> fit report -> tailor -> export (md, docx, pdf).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Data and privacy
 
-## Learn More
+Everything lives in `./data` (SQLite and exports) and is git-ignored. The delete-all button in the app, or `DELETE /api/data`, wipes facts, offers and versions.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `npm test`: unit and route tests (the golden test is skipped without `ANTHROPIC_API_KEY`; `SKIP_PDF=1` skips the browser-based PDF test).
+- `npm run test:golden`: end-to-end check against the real model, using `../master-cv-repo/master-cv-es.md` and `tests/golden/fixtures/job-offer-fullstack-dotnet.txt`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Architecture
 
-## Deploy on Vercel
+`domain` <- `application` <- `adapters` <- `app`:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `src/domain`: pure rules (fit, periods, status, verifier).
+- `src/application`: use cases and ports (`LlmPort`, `Store`).
+- `src/adapters`: Anthropic client, response cache, SQLite (drizzle), md/docx/html/pdf renderers.
+- `src/app`: Next.js pages and API routes; `src/composition.ts` wires the real stack.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Status
+
+- The golden test has NOT been run against the real model yet: no API key was available while building. The expected score range (55-80) and 44-45 months of experience are unverified numbers.
+- The docx layout has not been visually checked in Word.
+- The PDF route is not covered by an automated test.
