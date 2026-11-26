@@ -1,0 +1,24 @@
+Posición: Desarrollador Fullstack (.NET & Next.js)
+Modalidad: Híbrida (2 días presenciales y 3 días remotos) – San Isidro
+
+⭐Requisitos:
+Estudios técnicos o universitarios en Ingeniería de Sistemas, Ingeniería de Software o carreras afines.
+
+⭐Experiencia:
+Experiencia mínima de 4 años como Software Engineer, liderando prácticas y equipos de ingeniería backend/frontend.
+Experiencia avanzada desarrollando en .NET 6/7/8.
+Experiencia en desarrollo frontend con React y Next.js.
+Dominio de principios, patrones y buenas prácticas de ingeniería de software, como Clean Code, Clean Architecture, TDD y BDD.
+Experiencia diseñando e implementando arquitecturas de microservicios y APIs REST.
+Experiencia en el desarrollo de componentes backend y frontend de alto rendimiento, escalables y reutilizables.
+Experiencia en servicios AWS (S3, EC2, Lambda).
+Manejo de bases de datos SQL y NoSQL (MongoDB).
+Experiencia utilizando herramientas de Inteligencia Artificial (IA) para optimizar y agilizar el desarrollo de software.
+
+⭐Funciones:
+Impulsar y mejorar las prácticas y lineamientos de ingeniería de software para el desarrollo de componentes backend y frontend.
+Desarrollar e implementar componentes de software de alto rendimiento y reutilización.
+Colaborar con los equipos de Producto, Growth, Data, Diseño, Agilidad e Ingeniería en la creación y escalamiento de productos digitales.
+
+⭐ Competencias:
+Capacidad analítica | Organización | Comunicación | Negociación | Visión estratégica
