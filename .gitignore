@@ -41,5 +41,5 @@ yarn-error.log*
 next-env.d.ts
 
 # career-vault data
-data/
+/data/
 .env.local

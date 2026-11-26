@@ -23,6 +23,7 @@ export function getDeps(): Deps {
 /** Test seam: inject fakes (or undefined to reset). */
 export function setDepsForTests(d: Deps | undefined): void { deps = d; }
 
-export const exportDeps = (store: Store): ExportDeps => ({
-  store, toMarkdown, toDocx, toPdf: (d) => toPdf(toHtml(d)),
+/** pdf=false skips launching a browser when only md/docx is requested. */
+export const exportDeps = (store: Store, pdf = true): ExportDeps => ({
+  store, toMarkdown, toDocx, ...(pdf ? { toPdf: (d) => toPdf(toHtml(d)) } : {}),
 });

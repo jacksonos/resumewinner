@@ -15,6 +15,10 @@ import { POST as answerPost } from '@/app/api/interview/answer/route';
 import { POST as offersPost } from '@/app/api/offers/route';
 import { GET as offerGet } from '@/app/api/offers/[id]/route';
 import { POST as tailorPost } from '@/app/api/offers/[id]/tailor/route';
+import { GET as versionsGet } from '@/app/api/versions/route';
+import { GET as exportGet } from '@/app/api/versions/[id]/export/route';
+import { DELETE as dataDelete } from '@/app/api/data/route';
+import { existsSync } from 'node:fs';
 
 const profile = { name: 'Ana', headline: 'Dev', contactLine: 'x@y.z' };
 const master: Canned['master'] = {
@@ -131,5 +135,44 @@ describe('offers', () => {
     expect((await t.json()).offerId).toBe(offerId);
     expect((await offerGet(get(), ctx('nope'))).status).toBe(404);
     expect((await tailorPost(json('POST', {}), ctx('nope'))).status).toBe(404);
+  });
+});
+
+describe('versions, export and wipe', () => {
+  const full = async () => {
+    setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Orbit')] }] });
+    await importPost(json('POST', { markdown: '# md' }));
+    const { offerId } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
+    return (await (await tailorPost(json('POST', {}), ctx(offerId))).json()).id as string;
+  };
+  it('lists versions and exports markdown with headers', async () => {
+    const id = await full();
+    const list = await (await versionsGet(get())).json();
+    expect(list).toMatchObject([{ id, title: 'Dev', company: 'Acme' }]);
+    const r = await exportGet(get(`http://t/x?format=md`), ctx(id));
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('text/markdown');
+    expect(r.headers.get('content-disposition')).toContain('CV.md');
+    expect(await r.text()).toContain('Ana');
+  });
+  it('exports docx and rejects unknown format', async () => {
+    const id = await full();
+    const r = await exportGet(get('http://t/x?format=docx'), ctx(id));
+    expect(r.headers.get('content-type')).toContain('wordprocessingml');
+    expect((await r.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+    expect((await exportGet(get('http://t/x?format=exe'), ctx(id))).status).toBe(400);
+  });
+  it('unknown version -> 404', async () => {
+    expect((await exportGet(get('http://t/x?format=md'), ctx('nope'))).status).toBe(404);
+  });
+  it('DELETE /api/data empties facts, offers, versions and exports', async () => {
+    const id = await full();
+    await exportGet(get('http://t/x?format=md'), ctx(id));
+    expect(existsSync(dir)).toBe(true);
+    expect((await dataDelete()).status).toBe(200);
+    expect(deps.store.facts.all()).toEqual([]);
+    expect(deps.store.offers.list()).toEqual([]);
+    expect(deps.store.versions.list()).toEqual([]);
+    expect(existsSync(dir)).toBe(false);
   });
 });
