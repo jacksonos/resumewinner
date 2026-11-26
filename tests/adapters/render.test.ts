@@ -4,6 +4,11 @@ import { toHtml } from '@/adapters/render/html';
 import { toDocx } from '@/adapters/render/docx';
 import { unzipSync, strFromU8 } from 'fflate';
 import { toPdf } from '@/adapters/render/pdf';
+import { exportVersion } from '@/application/exportVersion';
+import { mkdtempSync, readdirSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Store } from '@/application/ports';
 import type { ResumeDoc } from '@/domain/resumeDoc';
 
 export const doc: ResumeDoc = {
@@ -86,4 +91,29 @@ describe.skipIf(process.env.SKIP_PDF)('toPdf', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
   }, 60_000);
+});
+
+describe('exportVersion', () => {
+  const version = { id: 'v1', offerId: 'o1', createdAt: '2026-11-25T14:05:09Z', doc, factIds: [], dropped: [] };
+  const offer = { id: 'o1', title: 'Desarrollador Full-Stack Sr.', company: 'Acme S.A.', language: 'es', raw: '', requirements: [] };
+  const store = {
+    versions: { get: (id: string) => (id === 'v1' ? version : undefined) },
+    offers: { get: (id: string) => (id === 'o1' ? { offer, fit: { items: [], score: 0, ceiling: 0 } } : undefined) },
+  } as unknown as Store;
+  const pdf = process.env.SKIP_PDF ? undefined : async (d: ResumeDoc) => toPdf(toHtml(d));
+
+  it('writes CV.md, CV.docx and CV.pdf into a dated, slugged folder', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cv-export-'));
+    const r = await exportVersion({ store, toMarkdown, toDocx, toPdf: pdf }, 'v1', dir);
+    expect(readdirSync(dir)).toEqual(['2026-11-25_1405_desarrollador-full-stack-sr_acme-s-a']);
+    expect(r.folder).toBe(join(dir, readdirSync(dir)[0]));
+    const want = process.env.SKIP_PDF ? ['CV.docx', 'CV.md'] : ['CV.docx', 'CV.md', 'CV.pdf'];
+    expect([...r.files].sort()).toEqual(want);
+    expect(readdirSync(r.folder).sort()).toEqual(want);
+    expect(readFileSync(join(r.folder, 'CV.md'), 'utf8')).toBe(toMarkdown(doc));
+    expect(existsSync(join(r.folder, 'CV.docx'))).toBe(true);
+  }, 60_000);
+  it('rejects an unknown version', async () => {
+    await expect(exportVersion({ store, toMarkdown, toDocx }, 'nope', tmpdir())).rejects.toThrow('VERSION_NOT_FOUND');
+  });
 });
