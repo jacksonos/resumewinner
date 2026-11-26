@@ -20,12 +20,12 @@ describe('importMaster', () => {
     expect(d.store.profile.get()).toEqual(profile);
     const role = d.store.facts.get(factId('role', 'Dev at Orbit'))!;
     expect(d.store.facts.get(factId('achievement', 'Built API'))!.parentId).toBe(role.id);
-    expect(d.store.facts.get(factId('skill', 'Next.js [VERIFICAR]'))!.status).toBe('unverified');
+    expect(d.store.facts.get(factId('skill', 'Next.js'))!.status).toBe('unverified');
   });
   it('is idempotent and keeps user-changed status', async () => {
     const d = setup();
     await importMaster(d, '# md');
-    const id = factId('skill', 'Next.js [VERIFICAR]');
+    const id = factId('skill', 'Next.js');
     d.store.facts.setStatus(id, 'gap');
     expect(await importMaster(d, '# md')).toEqual({ added: 0, kept: 3 });
     expect(d.store.facts.all()).toHaveLength(3);
@@ -71,5 +71,29 @@ describe('importMaster', () => {
   it('factId normalizes text', () => {
     expect(factId('skill', ' C#  ')).toBe(factId('skill', 'c#'));
     expect(factId('skill', 'C#')).toHaveLength(12);
+  });
+});
+
+describe('importMaster marker cleaning', () => {
+  const md = ['# Ana', '## Habilidades', '- AWS S3 (por confirmar)', '## Experiencia', '- TDD en algunos módulos, por confirmar.'].join('\n');
+  const raw: ExtractedFact[] = [
+    { type: 'skill', text: 'AWS S3 (por confirmar)', section: 'Habilidades', tags: [] },
+    { type: 'achievement', text: 'TDD en algunos módulos, por confirmar.', section: 'Experiencia', tags: [] },
+  ];
+  const mk = () => ({ store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: raw } }) });
+  it('stores cleaned text, status still unverified, stable ids, idempotent', async () => {
+    const d = mk();
+    await importMaster(d, md);
+    const all = d.store.facts.all();
+    expect(all.map((f) => f.text).sort()).toEqual(['AWS S3', 'TDD en algunos módulos.']);
+    expect(all.map((f) => f.status)).toEqual(['unverified', 'unverified']);
+    expect(d.store.facts.get(factId('skill', 'AWS S3'))).toBeDefined();
+    expect(await importMaster(d, md)).toEqual({ added: 0, kept: 2 });
+    expect(d.store.facts.all()).toHaveLength(2);
+  });
+  it('synthesized flagged facts are cleaned too', async () => {
+    const d = { store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: [] } }) };
+    await importMaster(d, md);
+    expect(d.store.facts.all().map((f) => f.text).sort()).toEqual(['AWS S3', 'TDD en algunos módulos.']);
   });
 });

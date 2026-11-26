@@ -42,3 +42,16 @@ export function overlapsFlagged(factText: string, flaggedText: string): boolean 
   const common = [...sa].filter((t) => sb.has(t)).length;
   return common / Math.min(sa.size, sb.size) >= 0.5;
 }
+
+/** Removes [VERIFICAR] / "por confirmar" (with their brackets) and the punctuation they leave dangling. */
+export function cleanMarkers(text: string): string {
+  return text
+    .replace(/[([]\s*(?:\[VERIFICAR\]|por confirmar)\s*[)\]]/gi, '')
+    .replace(MARKER, '')
+    .replace(/\(\s*\)|\[\s*\]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/[,;:]+(?=\s*[.;]|\s*$)/g, '')
+    .replace(/^[\s,;:]+/, '')
+    .trim();
+}

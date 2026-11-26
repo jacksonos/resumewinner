@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMasterMarkers, overlapsFlagged } from '@/domain/masterMarkers';
+import { parseMasterMarkers, overlapsFlagged, cleanMarkers } from '@/domain/masterMarkers';
 
 const md = [
   '# Ana',
@@ -46,4 +46,16 @@ describe('overlapsFlagged', () => {
     expect(overlapsFlagged('Experiencia con Spring Boot', '.NET: no tengo experiencia con .NET ni C#.')).toBe(false);
     expect(overlapsFlagged('', 'AWS')).toBe(false);
   });
+});
+
+describe('cleanMarkers', () => {
+  it.each([
+    ['AWS S3 (por confirmar)', 'AWS S3'],
+    ['TDD en algunos módulos, por confirmar.', 'TDD en algunos módulos.'],
+    ['Next.js (curso) [VERIFICAR]', 'Next.js (curso)'],
+    ['Foo [por confirmar] bar', 'Foo bar'],
+    ['Foo POR Confirmar', 'Foo'],
+    ['Kafka ([VERIFICAR])', 'Kafka'],
+    ['Java 17, Spring.', 'Java 17, Spring.'],
+  ])('%s -> %s', (i, o) => expect(cleanMarkers(i)).toBe(o));
 });

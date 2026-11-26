@@ -57,14 +57,14 @@ describe('import and facts', () => {
   });
   it('PATCH changes status and text', async () => {
     await importPost(json('POST', { markdown: '# md' }));
-    const id = factId('skill', 'Next.js [VERIFICAR]');
+    const id = factId('skill', 'Next.js');
     const r = await factPatch(json('PATCH', { status: 'confirmed', text: 'Next.js' }), ctx(id));
     expect(r.status).toBe(200);
     expect(deps.store.facts.get(id)).toMatchObject({ status: 'confirmed', text: 'Next.js' });
   });
   it('PATCH rejects bad status and unknown id', async () => {
     await importPost(json('POST', { markdown: '# md' }));
-    const id = factId('skill', 'Next.js [VERIFICAR]');
+    const id = factId('skill', 'Next.js');
     expect((await factPatch(json('PATCH', { status: 'nope' }), ctx(id))).status).toBe(400);
     expect((await factPatch(json('PATCH', { status: 'gap' }), ctx('missing'))).status).toBe(404);
   });
@@ -81,7 +81,7 @@ describe('import and facts', () => {
 describe('interview', () => {
   it('lists questions and a confirm answer changes the fact status', async () => {
     await importPost(json('POST', { markdown: '# md' }));
-    const id = factId('skill', 'Next.js [VERIFICAR]');
+    const id = factId('skill', 'Next.js');
     const qs = await (await interviewGet(get())).json();
     const q = qs.find((x: { factId: string; kind: string }) => x.factId === id && x.kind === 'confirm');
     expect(q).toBeTruthy();

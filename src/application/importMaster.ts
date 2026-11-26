@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { statusFromSource } from '../domain/statusRules';
-import { overlapsFlagged, parseMasterMarkers } from '../domain/masterMarkers';
+import { cleanMarkers, overlapsFlagged, parseMasterMarkers } from '../domain/masterMarkers';
 import type { Fact, FactStatus, FactType } from '../domain/types';
 import type { LlmPort, Store } from './ports';
 
@@ -12,7 +12,7 @@ export async function importMaster(
 ): Promise<{ added: number; kept: number }> {
   const { profile, facts } = await deps.llm.extractMaster(markdown);
   deps.store.profile.set(profile);
-  const roleIds = new Map(facts.filter((f) => f.type === 'role').map((f) => [f.text, factId('role', f.text)]));
+  const roleIds = new Map(facts.filter((f) => f.type === 'role').map((f) => [f.text, factId('role', cleanMarkers(f.text))]));
   // Status must not depend on LLM fidelity: markers come from the markdown itself; we only ever demote.
   const { gapItems, flagged } = parseMasterMarkers(markdown);
   const statusOf = (section: string, text: string): FactStatus => {
@@ -31,18 +31,20 @@ export async function importMaster(
   const fresh: Fact[] = [];
   let kept = 0;
   for (const e of facts) {
-    const id = factId(e.type, e.text);
+    const text = cleanMarkers(e.text);
+    const id = factId(e.type, text);
     if (deps.store.facts.get(id)) { kept++; continue; }
     fresh.push({
-      id, type: e.type, text: e.text, source: e.section, status: statusOf(e.section, e.text), tags: e.tags,
+      id, type: e.type, text, source: e.section, status: statusOf(e.section, e.text), tags: e.tags,
       ...(e.period ? { period: e.period } : {}),
       ...(e.parentText && roleIds.has(e.parentText) ? { parentId: roleIds.get(e.parentText) } : {}),
     });
   }
   for (const x of extra) {
-    const id = factId(x.type, x.text);
+    const text = cleanMarkers(x.text);
+    const id = factId(x.type, text);
     if (deps.store.facts.get(id) || fresh.some((f) => f.id === id)) { kept++; continue; }
-    fresh.push({ id, type: x.type, text: x.text, source: x.section, status: x.status, tags: [] });
+    fresh.push({ id, type: x.type, text, source: x.section, status: x.status, tags: [] });
   }
   deps.store.facts.upsertMany(fresh);
   return { added: fresh.length, kept };

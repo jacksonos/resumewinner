@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { cleanMarkers } from '../domain/masterMarkers';
 import { verifyBullet } from '../domain/verify';
 import type { Bullet, Fact, Period } from '../domain/types';
 import type { Entry, ResumeDoc } from '../domain/resumeDoc';
@@ -67,14 +68,14 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
       .filter((f) => f.type === type)
       .sort((a, b) => (b.period?.start ?? '').localeCompare(a.period?.start ?? ''))
       .map((f) => ({
-        title: f.text,
+        title: cleanMarkers(f.text),
         dateline: dateline(f.period, h.present),
         bullets: good
           .filter((b) => b.section === section && (b.parentId ?? byId.get(b.factIds[0])?.parentId) === f.id)
           .map((b) => b.text),
       }))
       .filter((e) => type === 'role' || e.bullets.length > 0);
-  const list = (type: Fact['type']) => confirmed.filter((f) => f.type === type).map((f) => f.text);
+  const list = (type: Fact['type']) => confirmed.filter((f) => f.type === type).map((f) => cleanMarkers(f.text));
 
   const summary = good.filter((b) => b.section === 'summary').map((b) => b.text).join(' ');
   const sections: ResumeDoc['sections'] = [];

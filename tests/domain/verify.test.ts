@@ -31,3 +31,14 @@ describe('verifyBullet', () => {
     expect(verifyBullet(b('x', []), facts()).reasons).toContain('NO_FACTS');
   });
 });
+
+describe('verifyBullet markers', () => {
+  it('rejects marker text in a bullet', () => {
+    const f = facts(fact('a', 'TDD'));
+    for (const t of ['TDD (por confirmar)', 'TDD [VERIFICAR]']) {
+      const r = verifyBullet(b(t, ['a']), f);
+      expect(r.ok).toBe(false);
+      expect(r.reasons).toContain('MARKER_IN_TEXT');
+    }
+  });
+});
