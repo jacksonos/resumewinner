@@ -3,6 +3,7 @@ import { toMarkdown } from '@/adapters/render/markdown';
 import { toHtml } from '@/adapters/render/html';
 import { toDocx } from '@/adapters/render/docx';
 import { unzipSync, strFromU8 } from 'fflate';
+import { toPdf } from '@/adapters/render/pdf';
 import type { ResumeDoc } from '@/domain/resumeDoc';
 
 export const doc: ResumeDoc = {
@@ -77,4 +78,12 @@ describe('toDocx', () => {
     expect(strFromU8(files['word/styles.xml'])).toContain('Calibri');
     expect(xml).not.toContain('[LinkedIn]');
   });
+});
+
+describe.skipIf(process.env.SKIP_PDF)('toPdf', () => {
+  it('produces a one-page PDF', async () => {
+    const pdf = await toPdf(toHtml(doc));
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+  }, 60_000);
 });
