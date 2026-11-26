@@ -1,14 +1,12 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useFetch } from '../_lib/useFetch';
 import type { Question } from '@/application/interview';
 
 export default function Interview() {
-  const [qs, setQs] = useState<Question[] | null>(null);
+  const { data: qs, setData: setQs } = useFetch<Question[]>('/api/interview');
   const [skipped, setSkipped] = useState<string[]>([]);
   const [text, setText] = useState('');
-
-  const load = useCallback(async () => setQs(await (await fetch('/api/interview')).json()), []);
-  useEffect(() => { void load(); }, [load]);
 
   const q = qs?.find((x) => !skipped.includes(x.id));
   const answer = async (body: object) => {

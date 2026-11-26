@@ -1,5 +1,6 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useFetch } from '../_lib/useFetch';
 import type { Fact, FactStatus } from '@/domain/types';
 
 const GROUPS: { status: FactStatus; label: string }[] = [
@@ -9,16 +10,14 @@ const GROUPS: { status: FactStatus; label: string }[] = [
 ];
 
 export default function Vault() {
-  const [facts, setFacts] = useState<Fact[]>([]);
+  const { data, reload: load } = useFetch<Fact[]>('/api/facts');
+  const facts = data ?? [];
   const [md, setMd] = useState('');
   const [msg, setMsg] = useState('');
 
-  const load = useCallback(async () => setFacts(await (await fetch('/api/facts')).json()), []);
-  useEffect(() => { void load(); }, [load]);
-
   const patch = async (id: string, body: object) => {
     await fetch(`/api/facts/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
-    await load();
+    load();
   };
   const edit = (f: Fact) => {
     const text = window.prompt('Edit fact', f.text);
@@ -28,13 +27,13 @@ export default function Vault() {
     const r = await fetch('/api/import', { method: 'POST', body: JSON.stringify({ markdown: md }) });
     const j = await r.json();
     setMsg(r.ok ? `Imported: ${j.added} new, ${j.kept} kept` : `Error: ${j.error}`);
-    await load();
+    load();
   };
   const wipe = async () => {
     if (!window.confirm('Delete ALL local data (facts, offers, versions, exports)?')) return;
     await fetch('/api/data', { method: 'DELETE' });
     setMsg('All data deleted');
-    await load();
+    load();
   };
 
   return (
