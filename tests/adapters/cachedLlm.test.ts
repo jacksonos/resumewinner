@@ -49,3 +49,15 @@ describe('cachedLlm', () => {
     expect(count(inner, 'entails')).toBe(2);
   });
 });
+
+describe('cachedLlm mapRequirements key', () => {
+  it('ignores status and other metadata, misses when text changes', async () => {
+    const inner = new FakeLlm({ mappings: [] });
+    const llm = cachedLlm(inner, mem());
+    await llm.mapRequirements([req], [fact('a')]);
+    await llm.mapRequirements([req], [{ ...fact('a'), status: 'unverified', source: 'x', tags: ['t'], evidenceNote: 'n' }]);
+    expect(count(inner, 'mapRequirements')).toBe(1);
+    await llm.mapRequirements([req], [fact('a2')]);
+    expect(count(inner, 'mapRequirements')).toBe(2);
+  });
+});

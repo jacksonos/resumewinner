@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import type { LlmPort } from '../application/ports';
-import { prompts } from './llm/prompts';
+import { mappingFacts, prompts } from './llm/prompts';
 import { bulletsSchema, entailsSchema, mappingsSchema, masterSchema, offerSchema } from './llm/schemas';
 
 const HAIKU = 'claude-haiku-5-5';
@@ -41,7 +41,7 @@ export function createAnthropicLlm(opts: { apiKey?: string; client?: LlmClient }
     extractMaster: (markdown) => call('extractMaster', HAIKU, prompts.extractMaster, markdown, masterSchema),
     extractOffer: (raw) => call('extractOffer', HAIKU, prompts.extractOffer, raw, offerSchema),
     mapRequirements: async (reqs, facts) =>
-      (await call('mapRequirements', SONNET, prompts.mapRequirements, { requirements: reqs, facts }, mappingsSchema)).mappings,
+      (await call('mapRequirements', SONNET, prompts.mapRequirements, { requirements: reqs, facts: mappingFacts(facts) }, mappingsSchema)).mappings,
     writeBullets: async (input) => (await call('writeBullets', SONNET, prompts.writeBullets, input, bulletsSchema)).bullets,
     entails: (b, facts) => call('entails', SONNET, prompts.entails, { bullet: b, facts }, entailsSchema),
   };

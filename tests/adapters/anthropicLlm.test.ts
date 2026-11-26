@@ -107,3 +107,13 @@ describe('createAnthropicLlm', () => {
     await expect(createAnthropicLlm({ client: empty }).entails({ section: 'summary', text: 't', factIds: [] }, [])).rejects.toThrow('LLM_BAD_OUTPUT: entails');
   });
 });
+
+describe('mapRequirements payload', () => {
+  it('sends facts without status', async () => {
+    const f = fake({ mappings: [] });
+    await createAnthropicLlm({ client: f.client }).mapRequirements([req], [fact]);
+    const user = f.req().messages[0].content;
+    expect(user).not.toContain('status');
+    expect(JSON.parse(user).facts).toEqual([{ id: 'f1', type: 'skill', text: 'TypeScript' }]);
+  });
+});

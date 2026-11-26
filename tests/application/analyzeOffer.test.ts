@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { analyzeOffer } from '@/application/analyzeOffer';
 import { openStore } from '@/adapters/sqlite/db';
 import { FakeLlm } from '../fakes/fakeLlm';
+import { cachedLlm } from '@/adapters/cachedLlm';
 import type { Fact } from '@/domain/types';
 
 const fact = (id: string, status: Fact['status']): Fact =>
@@ -39,5 +40,23 @@ describe('analyzeOffer', () => {
     await analyzeOffer({ llm, store }, 'raw');
     const call = llm.calls.find((c) => c.method === 'mapRequirements')!;
     expect((call.args[1] as Fact[]).map((f) => f.id).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('analyzeOffer honest ceiling', () => {
+  it('confirming all unverified facts then re-analyzing gives score2 === ceiling1', async () => {
+    const store = openStore(':memory:');
+    store.facts.upsertMany([fact('csharp', 'confirmed'), fact('next', 'unverified')]);
+    const inner = new FakeLlm({ offer, mappings: [
+      { requirementId: 'r1', coverage: 'covered', factIds: ['csharp'] },
+      { requirementId: 'r2', coverage: 'partial', factIds: ['next'] },
+    ] });
+    const llm = cachedLlm(inner, store.cache);
+    const a1 = await analyzeOffer({ llm, store }, 'raw');
+    store.facts.setStatus('next', 'confirmed');
+    const a2 = await analyzeOffer({ llm, store }, 'raw');
+    expect(a1.fit.ceiling).toBe(75);
+    expect(a2.fit.score).toBe(a1.fit.ceiling);
+    expect(inner.calls.filter((c) => c.method === 'mapRequirements')).toHaveLength(1);
   });
 });

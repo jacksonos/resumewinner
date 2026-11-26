@@ -255,3 +255,13 @@ describe('createOpenRouterLlm', () => {
     expect((err as Error).message).not.toContain('provider said');
   });
 });
+
+describe('mapRequirements payload', () => {
+  it('sends facts without status', async () => {
+    const f = fake(() => reply(JSON.stringify({ mappings: [] })));
+    await createOpenRouterLlm({ apiKey: KEY, fetch: f.fetch }).mapRequirements([req], [{ ...fact, period: { start: '2020-01', end: null } }]);
+    const user = f.sent().body.messages[1].content as string;
+    expect(user).not.toContain('status');
+    expect(JSON.parse(user).facts).toEqual([{ id: 'f1', type: 'skill', text: 'TypeScript', period: { start: '2020-01', end: null } }]);
+  });
+});

@@ -1,3 +1,4 @@
+import type { Fact } from '../../domain/types';
 const GROUNDED = 'Use only the provided facts; never add numbers, technologies, years or claims that are not in them.';
 
 export const prompts = {
@@ -17,3 +18,7 @@ export const prompts = {
   entails:
     `${GROUNDED} Decide whether the bullet is fully supported by the provided facts. Set ok=false and list in unsupported every number, technology, year or claim in the bullet that the facts do not state.`,
 };
+
+/** Facts as mapRequirements sees them: no status, so the mapping cannot vary with confirmation. */
+export const mappingFacts = (facts: Fact[]) =>
+  facts.map((f) => ({ id: f.id, type: f.type, text: f.text, ...(f.period ? { period: f.period } : {}) }));
