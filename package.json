@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:golden": "vitest run tests/golden"
+    "test:golden": "vitest run tests/golden",
+    "test:golden:synthetic": "vitest run tests/golden/synthetic.golden.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

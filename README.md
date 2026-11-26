@@ -41,6 +41,7 @@ Everything lives in `./data` (SQLite and exports) and is git-ignored. The delete
 
 - `npm test`: unit and route tests (the golden test is skipped without `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`; `SKIP_PDF=1` skips the browser-based PDF test).
 - Real-CV golden needs `GOLDEN_REAL_CV=1`; it sends your real CV to the configured model provider.
+- `npm run test:golden:synthetic`: golden test with a fictional candidate (`tests/golden/fixtures/synthetic-intermediate-es.md`); needs only the key, no personal data is sent. Set `GOLDEN_REPORT_PATH` to dump a JSON report and the tailored resumes.
 - `npm run test:golden`: end-to-end check against the real model, using `../master-cv-repo/master-cv-es.md` and `tests/golden/fixtures/job-offer-fullstack-dotnet.txt`.
 
 ## Architecture
