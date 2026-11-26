@@ -18,7 +18,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const f = FORMATS[format as keyof typeof FORMATS];
     const { store, exportsDir } = getDeps();
     const { folder } = await exportVersion(exportDeps(store, format === 'pdf'), id, exportsDir);
-    return new Response(new Uint8Array(readFileSync(join(folder, f.file))), {
+    return new Response(new Uint8Array(readFileSync(join(/*turbopackIgnore: true*/ folder, f.file))), {
       headers: { 'Content-Type': f.type, 'Content-Disposition': `attachment; filename="${f.file}"` },
     });
   });
