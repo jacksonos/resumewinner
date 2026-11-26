@@ -6,6 +6,7 @@ type Params = { model: string; temperature: number; system: string; tool_choice:
 
 /** Fake client that records the request and answers with one forced tool_use block. */
 function fake(input: unknown) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- param only types create.mock.calls
   const create = vi.fn(async (_p: Params) => ({ content: [{ type: 'tool_use', name: 'result', input }] }));
   return { client: { messages: { create } }, req: () => create.mock.calls[0][0] };
 }
