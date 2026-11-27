@@ -184,3 +184,28 @@ describe('tailorResume dropped reasons', () => {
     expect(store.versions.get(v.id)!.dropped).toEqual(v.dropped);
   });
 });
+
+describe('tailorResume onProgress', () => {
+  const run = async (llm: FakeLlm) => {
+    const seen: { phase: string; done: number; total: number }[] = [];
+    await tailorResume({ llm, store: setup() }, 'o1', (p) => seen.push(p));
+    return seen;
+  };
+  it('reports phases in order with done/total per verified bullet', async () => {
+    const seen = await run(bullets([good, { ...good, text: 'Built API for 3000 users!' }]));
+    const phases = seen.map((p) => p.phase).filter((p, i, a) => p !== a[i - 1]);
+    expect(phases).toEqual(['selecting', 'writing', 'verifying', 'assembling']);
+    const ver = seen.filter((p) => p.phase === 'verifying');
+    expect(ver.map((p) => p.done)).toEqual([0, 1, 2]);
+    expect(ver.every((p) => p.total === 2)).toBe(true);
+  });
+  it('done and total never decrease across a retry', async () => {
+    const bad: Bullet = { ...good, text: 'Built API for 9000 users' };
+    const seen = await run(new FakeLlm({ bullets: (i) => (i.feedback ? [good] : [bad]) }));
+    for (let i = 1; i < seen.length; i++) {
+      expect(seen[i].done).toBeGreaterThanOrEqual(seen[i - 1].done);
+      expect(seen[i].total).toBeGreaterThanOrEqual(seen[i - 1].total);
+    }
+    expect(seen.at(-1)).toMatchObject({ phase: 'assembling', done: 2, total: 2 });
+  });
+});

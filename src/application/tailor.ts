@@ -59,7 +59,13 @@ function dedupeList(items: string[]): string[] {
 
 const dateline = (p: Period | undefined, present: string) => (p ? `${p.start} – ${p.end ?? present}` : undefined);
 
-export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId: string): Promise<ResumeVersion> {
+export interface TailorProgress { phase: 'selecting' | 'writing' | 'verifying' | 'assembling'; done: number; total: number }
+
+export async function tailorResume(
+  deps: { llm: LlmPort; store: Store },
+  offerId: string,
+  onProgress?: (p: TailorProgress) => void,
+): Promise<ResumeVersion> {
   const { llm, store } = deps;
   const saved = store.offers.get(offerId);
   if (!saved) throw new Error('OFFER_NOT_FOUND');
@@ -68,6 +74,10 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
   const { offer, fit } = saved;
   const h = HEADINGS[offer.language.toLowerCase().startsWith('en') ? 'en' : 'es'];
 
+  let done = 0, total = 0;
+  const emit = (phase: TailorProgress['phase']) => onProgress?.({ phase, done, total });
+
+  emit('selecting');
   const all = store.facts.all();
   const byId = new Map(all.map((f) => [f.id, f]));
   const confirmed = all.filter((f) => f.status === 'confirmed');
@@ -88,6 +98,8 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
   const check = async (bs: Bullet[]) => {
     const ok: Bullet[] = [];
     const failed: { bullet: Bullet; reasons: string[] }[] = [];
+    total += bs.length; // a retry batch grows the total; done never decreases
+    emit('verifying');
     for (const b of bs) {
       const v = verifyBullet(b, byId);
       if (v.ok) {
@@ -95,15 +107,19 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
         if (!e.ok) { v.ok = false; v.reasons.push(...e.unsupported.map((u) => `UNSUPPORTED: ${u}`)); }
       }
       if (v.ok) ok.push(b); else failed.push({ bullet: b, reasons: v.reasons });
+      done++;
+      emit('verifying');
     }
     return { ok, failed };
   };
 
   const base = { requirements: offer.requirements, facts: relevant, language: offer.language };
+  emit('writing');
   const first = await check(await llm.writeBullets(base));
   let good = first.ok;
   let dropped = first.failed.map((f) => ({ ...f.bullet, reasons: f.reasons }));
   if (first.failed.length) {
+    emit('writing');
     const retry = await check(await llm.writeBullets({ ...base, feedback: first.failed }));
     good = [...good, ...retry.ok];
     dropped = retry.failed.map((f) => ({ ...f.bullet, reasons: f.reasons }));
@@ -111,6 +127,7 @@ export async function tailorResume(deps: { llm: LlmPort; store: Store }, offerId
 
   good = dedupeBullets(good, (b) => b.parentId ?? byId.get(b.factIds[0])?.parentId);
 
+  emit('assembling');
   // assemble deterministically
   const entriesFor = (type: 'role' | 'project', section: 'experience' | 'project'): Entry[] =>
     confirmed
