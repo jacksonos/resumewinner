@@ -12,22 +12,22 @@ import { importMaster } from '@/application/importMaster';
 import { tailorResume } from '@/application/tailor';
 import { unionMonths } from '@/domain/period';
 
-const masterPath = resolve(__dirname, '../../../master-cv-repo/master-cv-es.md');
+const masterPath = process.env.GOLDEN_REAL_CV_PATH ? resolve(process.env.GOLDEN_REAL_CV_PATH) : undefined;
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.OPENROUTER_API_KEY);
-const hasMaster = existsSync(masterPath);
+const hasMaster = Boolean(masterPath && existsSync(masterPath));
 // Explicit opt-in: this test sends the real CV to the configured model provider.
 const optIn = process.env.GOLDEN_REAL_CV === '1';
 if (hasKey && !optIn) console.warn('real-CV golden skipped: set GOLDEN_REAL_CV=1 to send your real CV to the model provider');
-else if (hasKey && !hasMaster) console.warn(`golden skipped: master not found at ${masterPath}`);
+else if (hasKey && !hasMaster) console.warn(`real-CV golden skipped: set GOLDEN_REAL_CV_PATH to your master CV markdown (${masterPath ?? 'unset'})`);
 
-// Real model, real SQLite (in memory). Skipped without a key, without the master file or without GOLDEN_REAL_CV=1.
-describe.skipIf(!hasKey || !hasMaster || !optIn)('Acme golden (real model)', () => {
+// Real model, real SQLite (in memory). Skipped without a key, without GOLDEN_REAL_CV_PATH or without GOLDEN_REAL_CV=1.
+describe.skipIf(!hasKey || !hasMaster || !optIn)('Real CV golden (real model)', () => {
   it('keeps the honesty and scoring invariants', async () => {
     const store = openStore(':memory:');
     const inner = selectProvider(process.env) === 'openrouter' ? createOpenRouterLlm({}) : createAnthropicLlm({});
     const deps = { store, llm: cachedLlm(inner, store.cache) };
 
-    await importMaster(deps, readFileSync(masterPath, 'utf8'));
+    await importMaster(deps, readFileSync(masterPath!, 'utf8'));
     const jd = readFileSync(resolve(__dirname, 'fixtures/job-offer-fullstack-dotnet.txt'), 'utf8');
     const { offerId, fit } = await analyzeOffer(deps, jd);
 
