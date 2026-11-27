@@ -27,9 +27,13 @@ function persist(lang: Lang) {
 interface Ctx { lang: Lang; setLang: (l: Lang) => void }
 const LangContext = createContext<Ctx>({ lang: 'es', setLang: () => {} });
 
-/** The server and the first client render use 'es'; useSyncExternalStore then applies the stored value without a hydration mismatch. */
+const noopSubscribe = () => () => {};
+
+/** Hydration renders with 'es' (the server value) regardless of storage; once mounted the stored language applies. */
 export function LangProvider({ children }: { children: ReactNode }) {
-  const lang = useSyncExternalStore(subscribe, snapshot, () => 'es' as Lang);
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const stored = useSyncExternalStore(subscribe, snapshot, () => 'es' as Lang);
+  const lang: Lang = mounted ? stored : 'es';
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const value = useMemo(() => ({ lang, setLang: persist }), [lang]);
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>;
