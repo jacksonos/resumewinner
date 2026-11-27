@@ -15,14 +15,29 @@ const jaccard = (a: string, b: string) => {
   return [...x].filter((t) => y.has(t)).length / new Set([...x, ...y]).size;
 };
 
-/** One summary (most facts, first on ties); same section+parent bullets equal or >=0.8 Jaccard collapse to the one with more facts. */
+const numbers = (s: string) => new Set(s.match(/\d+/g));
+const subset = <T>(a: T[], b: T[]) => a.every((x) => b.includes(x));
+
+/** Same evidence, reworded: fact set nested and >=0.5 token overlap, or the same numbers and >=0.4 overlap. */
+function sameEvidence(a: Bullet, b: Bullet): boolean {
+  const [x, y] = [normalize(a.text), normalize(b.text)];
+  const j = jaccard(x, y);
+  if ((subset(a.factIds, b.factIds) || subset(b.factIds, a.factIds)) && j >= 0.5) return true;
+  const [nx, ny] = [numbers(x), numbers(y)];
+  return nx.size > 0 && nx.size === ny.size && [...nx].every((n) => ny.has(n)) && j >= 0.4;
+}
+
+/** One summary (most facts, first on ties); same section+parent bullets equal or >=0.8 Jaccard (first on ties), or same evidence (longer on ties), collapse to the one with more facts. */
 function dedupeBullets(bs: Bullet[], parentOf: (b: Bullet) => string | undefined): Bullet[] {
   const kept: Bullet[] = [];
   for (const b of bs) {
     const key = (x: Bullet) => (x.section === 'summary' ? 'summary' : `${x.section}|${parentOf(x)}`);
-    const i = kept.findIndex((k) => key(k) === key(b) && (b.section === 'summary' || jaccard(normalize(k.text), normalize(b.text)) >= 0.8));
-    if (i < 0) kept.push(b);
-    else if (b.factIds.length > kept[i].factIds.length) kept[i] = b;
+    const near = (k: Bullet) => b.section === 'summary' || jaccard(normalize(k.text), normalize(b.text)) >= 0.8;
+    const i = kept.findIndex((k) => key(k) === key(b) && (near(k) || sameEvidence(k, b)));
+    if (i < 0) { kept.push(b); continue; }
+    const k = kept[i];
+    const longer = !near(k) && b.factIds.length === k.factIds.length && b.text.length > k.text.length;
+    if (b.factIds.length > k.factIds.length || longer) kept[i] = b;
   }
   return kept;
 }

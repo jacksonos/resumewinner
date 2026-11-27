@@ -102,6 +102,43 @@ describe('tailorResume dedupe', () => {
     const other: Bullet = { ...good, text: 'Mentored two juniors', factIds: ['new'] };
     expect(expBullets(await run([good, other]))).toEqual([good.text, other.text]);
   });
+  describe('reworded bullets with the same evidence', () => {
+    const withFacts = () => {
+      const store = setup();
+      store.facts.upsertMany([
+        fact('p1', 'achievement', 'Endpoint de reportes: respuesta de 8 s a 3 s', 'confirmed', { parentId: 'new' }),
+        fact('p2', 'achievement', 'Servicios REST con Java 17 y Spring Boot', 'confirmed', { parentId: 'new' }),
+        fact('p3', 'achievement', 'Cache de reportes: respuesta de 5 s a 1 s', 'confirmed', { parentId: 'new' }),
+      ]);
+      return store;
+    };
+    const b = (text: string, factIds: string[]): Bullet => ({ section: 'experience', parentId: 'new', text, factIds });
+    const runWith = async (bs: Bullet[]) => {
+      const v = await tailorResume({ llm: bullets(bs), store: withFacts() }, 'o1');
+      return v.doc.sections.find((s) => s.heading === 'Experiencia')!.entries![0].bullets;
+    };
+    const a1 = b('Mejora de rendimiento en un endpoint de reportes, reduciendo el tiempo de respuesta de 8 s a 3 s.', ['p1']);
+    const a2 = b('Reducción del tiempo de respuesta de un endpoint de reportes de 8 s a 3 s.', ['p1']);
+    const r1 = b('Desarrollo de servicios REST con Java 17 y Spring Boot, aplicando TDD en algunos módulos.', ['p2']);
+    const r2 = b('Desarrollo de servicios REST con Java 17 y Spring Boot.', ['p2']);
+
+    it('collapses the same numbers pair, keeping the longer on a tie', async () => {
+      expect(await runWith([a1, a2])).toEqual([a1.text]);
+      expect(await runWith([a2, a1])).toEqual([a1.text]);
+    });
+    it('collapses nested fact sets with high overlap, keeping the longer on a tie', async () => {
+      expect(await runWith([r1, r2])).toEqual([r1.text]);
+      expect(await runWith([r2, r1])).toEqual([r1.text]);
+    });
+    it('keeps the bullet citing more facts', async () => {
+      const more = b('Desarrollo de servicios REST con Java 17.', ['p2', 'new']);
+      expect(await runWith([r1, more])).toEqual([more.text]);
+    });
+    it('keeps clearly distinct bullets (other facts, other numbers)', async () => {
+      const other = b('Reducción del tiempo de respuesta de un endpoint de reportes de 5 s a 1 s.', ['p3']);
+      expect(await runWith([a1, other, r2])).toEqual([a1.text, other.text, r2.text]);
+    });
+  });
   it('keeps one summary paragraph, the one citing most facts (ties: first)', async () => {
     const s1: Bullet = { section: 'summary', text: 'Dev backend', factIds: ['new'] };
     const s2: Bullet = { section: 'summary', text: 'Ingeniero de APIs', factIds: ['new', 'a1'] };
