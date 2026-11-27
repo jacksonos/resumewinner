@@ -13,7 +13,7 @@ Node 22.
 
 ```
 npm install
-cp .env.example .env.local   # set OPENROUTER_API_KEY or ANTHROPIC_API_KEY
+cp .env.example .env     # set OPENROUTER_API_KEY or ANTHROPIC_API_KEY (.env.local also works)
 npm run dev
 ```
 
