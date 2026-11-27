@@ -12,6 +12,8 @@
   --accent-hover: #1a40aa;
   --on-accent: #ffffff;
   --accent-soft: #e6edff;
+  --track: #8a93a3; /* >= 3:1 against --surface */
+  --track-border: #6f788a;
 
   --ok-bg: #def3e6;
   --ok-fg: #14602f;
@@ -56,6 +58,8 @@
     --accent-hover: #adc4ff;
     --on-accent: #0a1020;
     --accent-soft: #1d2740;
+    --track: #626d80;
+    --track-border: #7d889b;
 
     --ok-bg: #123322;
     --ok-fg: #86e5a8;
@@ -203,7 +207,7 @@ a:hover { color: var(--accent-hover); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .btn.danger { background: var(--bad-bg); border-color: var(--bad-fg); color: var(--bad-fg); }
-.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .btn.ghost:hover { background: var(--surface-2); color: var(--text); }
 .btn.lg { min-height: 52px; padding: 0 var(--space-5); font-size: var(--text-lg); }
 .btn.sm { padding: 0 var(--space-3); font-size: var(--text-sm); }
@@ -245,7 +249,8 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .input:focus-visible { outline-offset: 0; border-color: var(--focus); }
 
 .progress {
-  height: 10px; border-radius: var(--radius-pill); background: var(--surface-2);
+  height: 10px; border-radius: var(--radius-pill); background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--track-border);
   overflow: hidden; position: relative;
 }
 .progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.3s ease; }
