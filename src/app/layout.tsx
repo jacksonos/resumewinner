@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Link from "next/link";
 import { LangProvider } from "./_lib/LangProvider";
+import Nav from "./Nav";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,19 +17,19 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Career Vault",
-  description: "Local-first resume vault that never claims unconfirmed facts",
+  description: "Bóveda de CV local que nunca afirma hechos sin confirmar",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="es" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <LangProvider>
-        <nav>
-          <Link href="/">Home</Link> | <Link href="/vault">Vault</Link> | <Link href="/interview">Interview</Link> |{" "}
-          <Link href="/offers/new">New offer</Link> | <Link href="/versions">Versions</Link>
-        </nav>
-        {children}
+          {/* usePathname may suspend on dynamic routes under cacheComponents */}
+          <Suspense fallback={<header className="site-header"><div className="inner"><span className="brand">Career Vault</span></div></header>}>
+            <Nav />
+          </Suspense>
+          {children}
         </LangProvider>
       </body>
     </html>
