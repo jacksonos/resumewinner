@@ -14,6 +14,7 @@
   --accent-soft: #e6edff;
   --track: #8a93a3; /* >= 3:1 against --surface */
   --track-border: #6f788a;
+  --bar-fill: #17358f; /* >= 3:1 against --track and against the white card */
 
   --ok-bg: #def3e6;
   --ok-fg: #14602f;
@@ -60,6 +61,7 @@
     --accent-soft: #1d2740;
     --track: #626d80;
     --track-border: #7d889b;
+    --bar-fill: #bcd0ff;
 
     --ok-bg: #123322;
     --ok-fg: #86e5a8;
@@ -262,7 +264,7 @@ textarea.input { resize: vertical; line-height: 1.5; }
   box-shadow: inset 0 0 0 1px var(--track-border);
   overflow: hidden; position: relative;
 }
-.progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.3s ease; }
+.progress > span { display: block; height: 100%; background: var(--bar-fill); border-radius: inherit; transition: width 0.3s ease; }
 .progress.indeterminate > span {
   width: 35%; position: absolute; animation: slide 1.4s ease-in-out infinite;
 }
@@ -295,14 +297,14 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .score-num small { font-size: var(--text-xl); font-weight: 600; color: var(--muted); margin-left: var(--space-1); }
 .score-side { max-width: 44ch; }
 .score-side p { margin: var(--space-1) 0 0; }
-.score-bar { position: relative; height: 16px; border-radius: var(--radius-pill); background: var(--surface-2); margin: var(--space-3) 0 var(--space-1); }
-.score-fill { height: 100%; border-radius: inherit; background: var(--accent); }
+.score-bar { position: relative; height: 16px; border-radius: var(--radius-pill); background: var(--track); box-shadow: inset 0 0 0 1px var(--track-border); margin: var(--space-3) 0 var(--space-1); }
+.score-fill { height: 100%; border-radius: inherit; background: var(--bar-fill); }
 .score-marker { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); }
 .score-marker-label { position: relative; height: 1.4em; font-weight: 700; }
 .score-marker-label { transform: translateX(-50%); width: max-content; }
 .score-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
-.swatch.fill { background: var(--accent); }
+.swatch.fill { background: var(--bar-fill); }
 .swatch.mark { width: 4px; background: var(--text); }
 
 .req-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
