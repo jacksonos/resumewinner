@@ -25,10 +25,10 @@ export default function Interview() {
   };
 
   const head = <div className="page-head"><h1>{t('interview.title')}</h1></div>;
-  if (!qs) return <main className="page">{head}<p className="muted">{t('common.loading')}</p></main>;
+  if (!qs) return <main id="main" className="page">{head}<p className="muted">{t('common.loading')}</p></main>;
   if (!q) {
     return (
-      <main className="page">
+      <main id="main" className="page">
         {head}
         <section className="card interview center">
           <h2>{t('interview.done.title')}</h2>
@@ -45,7 +45,7 @@ export default function Interview() {
   const done = total - qs.length + skipped.length;
   const metric = q.kind === 'metric';
   return (
-    <main className="page">
+    <main id="main" className="page">
       {head}
       <section className="card interview" aria-labelledby="q-h">
         <div className="row" style={{ justifyContent: 'space-between' }}>

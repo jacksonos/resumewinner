@@ -34,7 +34,7 @@ export default function OfferView() {
 
   if (errCode) {
     return (
-      <main className="page">
+      <main id="main" className="page">
         <section className="card empty">
           <h1>{t('offer.notFound.title')}</h1>
           <p className="muted">{err(errCode)}</p>
@@ -43,12 +43,12 @@ export default function OfferView() {
       </main>
     );
   }
-  if (!data) return <main className="page"><p className="muted">{t('common.loading')}</p></main>;
+  if (!data) return <main id="main" className="page"><p className="muted">{t('common.loading')}</p></main>;
 
   const { offer, fit } = data;
   const reqs = new Map(offer.requirements.map((r) => [r.id, r]));
   return (
-    <main className="page stack">
+    <main id="main" className="page stack">
       <div className="page-head">
         <h1>{offer.title}</h1>
         <p>{offer.company}</p>

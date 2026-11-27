@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { LangProvider } from "./_lib/LangProvider";
 import Nav from "./Nav";
+import SkipLink from "./SkipLink";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <LangProvider>
+          <SkipLink />
           {/* usePathname may suspend on dynamic routes under cacheComponents */}
           <Suspense fallback={<header className="site-header"><div className="inner"><span className="brand">Career Vault</span></div></header>}>
             <Nav />

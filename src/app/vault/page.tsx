@@ -60,7 +60,7 @@ export default function Vault() {
   };
 
   return (
-    <main className="page stack">
+    <main id="main" className="page stack">
       <div className="page-head">
         <h1>{t('vault.title')}</h1>
         <p>{t('vault.lead')}</p>
