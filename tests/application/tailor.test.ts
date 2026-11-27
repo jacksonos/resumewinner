@@ -11,8 +11,8 @@ function setup() {
   const store = openStore(':memory:');
   store.profile.set({ name: 'Ana', headline: 'Dev', contactLine: 'm@x.io' });
   store.facts.upsertMany([
-    fact('old', 'role', 'Dev at Fibra Co', 'confirmed', { period: { start: '2021-12', end: '2022-12' } }),
-    fact('new', 'role', 'Dev at Orbit', 'confirmed', { period: { start: '2026-07', end: null } }),
+    fact('old', 'role', 'Dev at Nexa', 'confirmed', { period: { start: '2021-12', end: '2022-12' } }),
+    fact('new', 'role', 'Dev at Acme', 'confirmed', { period: { start: '2026-07', end: null } }),
     fact('a1', 'achievement', 'Built API for 3000 users', 'confirmed', { parentId: 'new' }),
     fact('a2', 'achievement', 'Led Secret Rewrite', 'unverified', { parentId: 'new' }),
     fact('s1', 'skill', 'C#'),
@@ -34,7 +34,7 @@ describe('tailorResume', () => {
     const store = setup();
     const v = await tailorResume({ llm: bullets([good]), store }, 'o1');
     const exp = v.doc.sections.find((s) => s.heading === 'Experiencia')!;
-    expect(exp.entries!.map((e) => e.title)).toEqual(['Dev at Orbit', 'Dev at Fibra Co']);
+    expect(exp.entries!.map((e) => e.title)).toEqual(['Dev at Acme', 'Dev at Nexa']);
     expect(exp.entries![0].bullets).toEqual([good.text]);
     expect(store.versions.get(v.id)).toEqual(v);
     expect(v.factIds).toContain('a1');

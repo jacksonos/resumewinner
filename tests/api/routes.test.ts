@@ -24,12 +24,12 @@ const profile = { name: 'Ana', headline: 'Dev', contactLine: 'x@y.z' };
 const master: Canned['master'] = {
   profile,
   facts: [
-    { type: 'role', text: 'Dev at Orbit', section: 'Experiencia', period: { start: '2026-07', end: null }, tags: [] },
+    { type: 'role', text: 'Dev at Acme', section: 'Experiencia', period: { start: '2026-07', end: null }, tags: [] },
     { type: 'skill', text: 'Next.js [VERIFICAR]', section: 'Skills', tags: [] },
   ],
 };
 
-const MD = '## Experiencia\n### Dev at Orbit\n## Skills\n- Next.js [VERIFICAR]';
+const MD = '## Experiencia\n### Dev at Acme\n## Skills\n- Next.js [VERIFICAR]';
 
 let deps: Deps;
 let dir: string;
@@ -126,7 +126,7 @@ describe('offers', () => {
     expect((await factsGet(get())).status).toBe(200);
   });
   it('analyzes, fetches and tailors an offer; unknown offer -> 404', async () => {
-    setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Orbit')] }] });
+    setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Acme')] }] });
     await importPost(json('POST', { markdown: MD }));
     const { offerId, fit } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
     expect(fit.score).toBe(100);
@@ -142,7 +142,7 @@ describe('offers', () => {
 
 describe('versions, export and wipe', () => {
   const full = async () => {
-    setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Orbit')] }] });
+    setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Acme')] }] });
     await importPost(json('POST', { markdown: MD }));
     const { offerId } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
     return (await (await tailorPost(json('POST', {}), ctx(offerId))).json()).id as string;

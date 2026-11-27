@@ -13,7 +13,7 @@ describe('unionMonths', () => {
   it('open end uses now', () => {
     expect(unionMonths([p('2026-07', null)], '2026-11')).toBe(5);
   });
-  it("Ana's six periods", () => {
+  it("six periods", () => {
     const ps = [p('2021-12', '2022-12'), p('2023-03', '2023-09'), p('2024-12', '2025-01'),
       p('2025-01', '2026-07'), p('2025-06', '2026-05'), p('2026-07', null)];
     const t = unionMonths(ps, '2026-11');

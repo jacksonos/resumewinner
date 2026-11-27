@@ -7,12 +7,12 @@ import type { ExtractedFact } from '@/application/ports';
 
 const profile = { name: 'Ana', headline: 'Dev', contactLine: 'x@y.z' };
 const facts: ExtractedFact[] = [
-  { type: 'role', text: 'Dev at Orbit', section: 'Experiencia', period: { start: '2026-07', end: null }, tags: [] },
-  { type: 'achievement', text: 'Built API', section: 'Experiencia', parentText: 'Dev at Orbit', tags: ['api'] },
+  { type: 'role', text: 'Dev at Acme', section: 'Experiencia', period: { start: '2026-07', end: null }, tags: [] },
+  { type: 'achievement', text: 'Built API', section: 'Experiencia', parentText: 'Dev at Acme', tags: ['api'] },
   { type: 'skill', text: 'Next.js [VERIFICAR]', section: 'Skills', tags: [] },
 ];
 const setup = () => ({ store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts } }) });
-const MD = '## Experiencia\n### Dev at Orbit\n- Built API\n## Skills\n- Next.js [VERIFICAR]';
+const MD = '## Experiencia\n### Dev at Acme\n- Built API\n## Skills\n- Next.js [VERIFICAR]';
 
 describe('importMaster', () => {
   it('stores facts and profile with status rules and parent link', async () => {
@@ -20,7 +20,7 @@ describe('importMaster', () => {
     expect(await importMaster(d, MD)).toEqual({ added: 3, kept: 0 });
     expect(d.store.facts.all()).toHaveLength(3);
     expect(d.store.profile.get()).toEqual(profile);
-    const role = d.store.facts.get(factId('role', 'Dev at Orbit'))!;
+    const role = d.store.facts.get(factId('role', 'Dev at Acme'))!;
     expect(d.store.facts.get(factId('achievement', 'Built API'))!.parentId).toBe(role.id);
     expect(d.store.facts.get(factId('skill', 'Next.js'))!.status).toBe('unverified');
   });
