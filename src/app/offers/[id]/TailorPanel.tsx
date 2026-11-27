@@ -88,7 +88,7 @@ export default function TailorPanel({ offerId }: { offerId: string }) {
 
       <div className="row">
         <button className="btn primary lg" onClick={start} disabled={running}>
-          {starting ? t('offer.tailor.starting') : running ? t('offer.tailor.working')
+          {running ? t('offer.tailor.working')
             : failed || startErr ? t('offer.tailor.retry') : job?.status === 'done' ? t('offer.tailor.again') : t('offer.tailor.btn')}
         </button>
       </div>
