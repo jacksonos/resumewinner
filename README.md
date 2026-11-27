@@ -41,7 +41,7 @@ Everything lives in `./data` (SQLite and exports) and is git-ignored. The delete
 ## Scripts
 
 - `npm test`: unit and route tests (the golden test is skipped without `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`; `SKIP_PDF=1` skips the browser-based PDF test).
-- Real-CV golden needs `GOLDEN_REAL_CV=1`; it sends your real CV to the configured model provider.
+- Real-CV golden needs `GOLDEN_REAL_CV=1` and `GOLDEN_REAL_CV_PATH=<your master CV markdown>`; it sends your real CV to the configured model provider.
 - `npm run test:golden:synthetic`: golden test with a fictional candidate (`tests/golden/fixtures/synthetic-intermediate-es.md`); needs only the key, no personal data is sent. Set `GOLDEN_REPORT_PATH` to dump a JSON report and the tailored resumes.
 - `npm run test:golden`: end-to-end check against the real model, using the CV at `GOLDEN_REAL_CV_PATH` and `tests/golden/fixtures/job-offer-fullstack-dotnet.txt`.
 
@@ -56,8 +56,13 @@ Everything lives in `./data` (SQLite and exports) and is git-ignored. The delete
 
 ## Status
 
-- The golden test has NOT been run against the real model yet: no API key was available while building. The expected score range (55-80) and 44-45 months of experience are unverified numbers.
-- The OpenRouter path has not been exercised against the real service (no key here); it is covered only by tests with an injected `fetch`. Strict `json_schema` support varies by model on OpenRouter.
-- The nvidia/nemotron-3-ultra-550b-a55b:free model and the tool-call path have not been exercised against the real service by the build; the request shape follows the model's published supported parameters.
-- The docx layout has not been visually checked in Word.
-- The PDF route is not covered by an automated test.
+Verified (Nov 2026): the synthetic golden test passed against real models, via OpenRouter with the free model `nvidia/nemotron-3-ultra-550b-a55b:free` (tool-call mode) and via an OpenAI-compatible endpoint with Gemini 4 Hydrogen. Checked results: the score after confirming facts equals the honest ceiling exactly, resumes contain no "por confirmar" markers, no bullets are duplicated, and fact status is derived from the markdown.
+
+- Real-model runs are slow (5-13 min); the free tier can return 429 (retries are built in).
+- The real-CV golden is opt-in only (`GOLDEN_REAL_CV=1` and `GOLDEN_REAL_CV_PATH`); it sends your CV to the configured provider.
+- Missing provider keys show a provider-neutral message in the UI; set `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` in `.env` and restart.
+
+Not verified yet:
+
+- The docx has not been checked in Word.
+- The PDF route has no automated test.
