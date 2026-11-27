@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useT } from '../../_lib/LangProvider';
-import DownloadButtons from '../../_lib/DownloadButtons';
+import TailorPanel from './TailorPanel';
 import type { Key } from '../../_lib/i18n';
 import type { Fact, FitReport } from '@/domain/types';
 import type { Offer } from '@/application/ports';
@@ -20,10 +20,7 @@ export default function OfferView() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<{ offer: Offer; fit: FitReport } | null>(null);
   const [facts, setFacts] = useState<Map<string, Fact>>(new Map());
-  const [versionId, setVersionId] = useState('');
   const [errCode, setErrCode] = useState('');
-  const [tailorErr, setTailorErr] = useState('');
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -34,19 +31,6 @@ export default function OfferView() {
       setFacts(new Map(fs.map((f) => [f.id, f])));
     })();
   }, [id]);
-
-  const tailor = async () => {
-    setBusy(true);
-    setTailorErr('');
-    try {
-      const r = await fetch(`/api/offers/${id}/tailor`, { method: 'POST' });
-      const j = await r.json();
-      if (r.ok) setVersionId(j.id); else setTailorErr(err(j.error));
-    } catch {
-      setTailorErr(err(null));
-    }
-    setBusy(false);
-  };
 
   if (errCode) {
     return (
@@ -140,23 +124,7 @@ export default function OfferView() {
         </tbody>
       </table>
 
-      <section className="card stack">
-        <h2>{t('offer.tailor.title')}</h2>
-        <p className="muted">{t('offer.tailor.text')}</p>
-        <div className="row">
-          <button className="btn primary lg" onClick={tailor} disabled={busy}>{busy ? t('offer.tailor.busy') : t('offer.tailor.btn')}</button>
-        </div>
-        {tailorErr && <div className="callout bad" role="alert"><p>{tailorErr}</p></div>}
-        {versionId && (
-          <div className="callout ok" role="status">
-            <p><strong>{t('offer.tailor.ready')}</strong></p>
-            <div className="row">
-              <DownloadButtons versionId={versionId} primary />
-              <Link href="/versions" className="btn sm">{t('offer.tailor.all')}</Link>
-            </div>
-          </div>
-        )}
-      </section>
+      <TailorPanel offerId={id} />
     </main>
   );
 }
