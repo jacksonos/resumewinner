@@ -4,14 +4,14 @@ import Link from 'next/link';
 import { useFetch } from '../_lib/useFetch';
 import { useT } from '../_lib/LangProvider';
 import { RESTORED_STATUS, statusAfterEdit } from '../_lib/factActions';
-import type { Key } from '../_lib/i18n';
+import type { Key, PluralBase } from '../_lib/i18n';
 import type { Fact, FactStatus } from '@/domain/types';
 
 type Action = 'confirm' | 'reject' | 'edit' | 'restore';
-const GROUPS: { status: FactStatus; label: Key; chip: string; actions: Action[] }[] = [
-  { status: 'unverified', label: 'status.unverified', chip: 'warn', actions: ['confirm', 'reject', 'edit'] },
-  { status: 'confirmed', label: 'status.confirmed', chip: 'ok', actions: ['edit', 'reject'] },
-  { status: 'gap', label: 'status.gap', chip: 'bad', actions: ['restore', 'edit'] },
+const GROUPS: { status: FactStatus; label: Key; count: PluralBase; chip: string; actions: Action[] }[] = [
+  { status: 'unverified', label: 'status.unverified', count: 'vault.group.unverified', chip: 'warn', actions: ['confirm', 'reject', 'edit'] },
+  { status: 'confirmed', label: 'status.confirmed', count: 'vault.group.confirmed', chip: 'ok', actions: ['edit', 'reject'] },
+  { status: 'gap', label: 'status.gap', count: 'vault.group.gap', chip: 'bad', actions: ['restore', 'edit'] },
 ];
 
 export default function Vault() {
@@ -83,12 +83,12 @@ export default function Vault() {
         </section>
       )}
 
-      {GROUPS.map(({ status, label, chip, actions }) => {
+      {GROUPS.map(({ status, label, count, chip, actions }) => {
         const items = facts.filter((f) => f.status === status);
         if (!items.length) return null;
         return (
           <section key={status} aria-labelledby={`g-${status}`}>
-            <h2 id={`g-${status}`} className="group-head">{t(label)} <span className={`chip ${chip}`}>{items.length}</span></h2>
+            <h2 id={`g-${status}`} className="group-head">{t(label)} <span className={`chip ${chip}`} role="img" aria-label={tp(count, items.length)}>{items.length}</span></h2>
             <ul className="fact-list">
               {items.map((f) => (
                 <li key={f.id} className="fact">

@@ -70,6 +70,9 @@ export default function OfferView() {
           <div className="score-fill" style={{ width: `${fit.score}%` }} />
           <div className="score-marker" style={{ left: `${fit.ceiling}%` }} />
         </div>
+        <div className="score-marker-label small" aria-hidden="true" style={{ left: `${Math.min(Math.max(fit.ceiling, 10), 90)}%` }}>
+          {t('offer.score.marker', { n: fit.ceiling })}
+        </div>
         <div className="score-legend small muted" aria-hidden="true">
           <span><i className="swatch fill" /> {t('offer.score.legend.score')}</span>
           <span><i className="swatch mark" /> {t('offer.score.legend.ceiling')}</span>
