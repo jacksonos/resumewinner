@@ -7,7 +7,7 @@ import DownloadButtons from '../_lib/DownloadButtons';
 interface Row { id: string; offerId: string; createdAt: string; title: string; company: string; dropped: number }
 
 export default function Versions() {
-  const { t, lang } = useT();
+  const { t, tp, lang } = useT();
   const { data } = useFetch<Row[]>('/api/versions');
   const rows = Array.isArray(data) ? data : null;
   const fmt = (iso: string) => new Date(iso).toLocaleString(lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -31,7 +31,7 @@ export default function Versions() {
               <div className="version-info">
                 <h2><Link href={`/offers/${v.offerId}`}>{v.title || t('versions.untitled')}</Link></h2>
                 <p className="muted small">{[v.company, fmt(v.createdAt)].filter(Boolean).join(' · ')}</p>
-                <span className={`chip ${v.dropped ? 'warn' : 'ok'}`}>{v.dropped ? t('versions.dropped', { n: v.dropped }) : t('versions.noDropped')}</span>
+                <span className={`chip ${v.dropped ? 'warn' : 'ok'}`}>{v.dropped ? tp('versions.dropped', v.dropped) : t('versions.noDropped')}</span>
               </div>
               <DownloadButtons versionId={v.id} />
             </li>

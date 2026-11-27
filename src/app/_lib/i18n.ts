@@ -19,7 +19,8 @@ export const es = {
   'home.go': 'Ir',
   'home.s1.title': 'Importar tu CV maestro',
   'home.s1.text': 'Pega tu CV en markdown en la bóveda.',
-  'home.s1.hint': '{n} hechos importados',
+  'home.s1.hint.one': '{n} hecho importado',
+  'home.s1.hint.other': '{n} hechos importados',
   'home.s1.empty': 'Aún no hay hechos',
   'home.s2.title': 'Confirmar hechos',
   'home.s2.text': 'Revisa lo que es cierto en una entrevista corta.',
@@ -52,7 +53,11 @@ export const es = {
   'vault.import.placeholder': '## Experiencia\n### Puesto en Empresa\n- Logro con resultado medible',
   'vault.import.btn': 'Importar',
   'vault.import.busy': 'Importando…',
-  'vault.import.ok': 'Importado: {added} nuevos, {kept} conservados.',
+  'vault.import.ok': 'Importado: {added}, {kept}.',
+  'vault.import.added.one': '{n} nuevo',
+  'vault.import.added.other': '{n} nuevos',
+  'vault.import.kept.one': '{n} conservado',
+  'vault.import.kept.other': '{n} conservados',
   'vault.empty.title': 'Aún no hay hechos',
   'vault.empty.text': 'Importa tu CV maestro arriba para empezar. Después podrás confirmar cada hecho aquí o en la entrevista.',
   'vault.edit.label': 'Editar el texto del hecho',
@@ -87,7 +92,8 @@ export const es = {
   'offer.new.lead': 'Pega el texto completo de la oferta (puesto, responsabilidades y requisitos). Compararemos cada requisito con tus hechos confirmados.',
   'offer.new.label': 'Texto de la oferta',
   'offer.new.placeholder': 'Pega aquí la oferta de trabajo…',
-  'offer.new.count': '{n} caracteres',
+  'offer.new.count.one': '{n} carácter',
+  'offer.new.count.other': '{n} caracteres',
   'offer.new.btn': 'Analizar encaje',
   'offer.new.busy': 'Analizando…',
   'offer.new.analyzing': 'Analizando la oferta… {time}',
@@ -132,7 +138,8 @@ export const es = {
   'versions.title': 'Versiones',
   'versions.lead': 'Los CV que generaste, listos para descargar.',
   'versions.untitled': 'Oferta sin título',
-  'versions.dropped': '{n} viñetas descartadas',
+  'versions.dropped.one': '{n} viñeta descartada',
+  'versions.dropped.other': '{n} viñetas descartadas',
   'versions.noDropped': 'Sin viñetas descartadas',
   'versions.empty.title': 'Aún no hay versiones',
   'versions.empty.text': 'Analiza una oferta y genera tu primer CV a medida.',
@@ -174,7 +181,8 @@ export const en: Record<Key, string> = {
   'home.go': 'Go',
   'home.s1.title': 'Import your master CV',
   'home.s1.text': 'Paste your CV as markdown in the vault.',
-  'home.s1.hint': '{n} facts imported',
+  'home.s1.hint.one': '{n} fact imported',
+  'home.s1.hint.other': '{n} facts imported',
   'home.s1.empty': 'No facts yet',
   'home.s2.title': 'Confirm facts',
   'home.s2.text': 'Review what is true in a short interview.',
@@ -207,7 +215,11 @@ export const en: Record<Key, string> = {
   'vault.import.placeholder': '## Experience\n### Role at Company\n- Achievement with a measurable result',
   'vault.import.btn': 'Import',
   'vault.import.busy': 'Importing…',
-  'vault.import.ok': 'Imported: {added} new, {kept} kept.',
+  'vault.import.ok': 'Imported: {added}, {kept}.',
+  'vault.import.added.one': '{n} new',
+  'vault.import.added.other': '{n} new',
+  'vault.import.kept.one': '{n} kept',
+  'vault.import.kept.other': '{n} kept',
   'vault.empty.title': 'No facts yet',
   'vault.empty.text': 'Import your master CV above to get started. Then you can confirm each fact here or in the interview.',
   'vault.edit.label': 'Edit the fact text',
@@ -242,7 +254,8 @@ export const en: Record<Key, string> = {
   'offer.new.lead': 'Paste the full job offer text (role, responsibilities and requirements). We will compare each requirement with your confirmed facts.',
   'offer.new.label': 'Job offer text',
   'offer.new.placeholder': 'Paste the job offer here…',
-  'offer.new.count': '{n} characters',
+  'offer.new.count.one': '{n} character',
+  'offer.new.count.other': '{n} characters',
   'offer.new.btn': 'Analyze fit',
   'offer.new.busy': 'Analyzing…',
   'offer.new.analyzing': 'Analyzing the offer… {time}',
@@ -287,7 +300,8 @@ export const en: Record<Key, string> = {
   'versions.title': 'Versions',
   'versions.lead': 'The resumes you generated, ready to download.',
   'versions.untitled': 'Untitled offer',
-  'versions.dropped': '{n} bullets dropped',
+  'versions.dropped.one': '{n} bullet dropped',
+  'versions.dropped.other': '{n} bullets dropped',
   'versions.noDropped': 'No bullets dropped',
   'versions.empty.title': 'No versions yet',
   'versions.empty.text': 'Analyze an offer and generate your first tailored resume.',
@@ -310,6 +324,19 @@ export const en: Record<Key, string> = {
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { es, en };
+
+/** Picks the singular form for exactly 1 (es and en share this rule) and fills `{n}`. */
+export function pluralize(n: number, forms: { one: string; other: string }): string {
+  return (n === 1 ? forms.one : forms.other).replace(/\{n\}/g, String(n));
+}
+
+/** Keys that have `<base>.one` and `<base>.other` variants. */
+export type PluralBase = Key extends infer K ? (K extends `${infer B}.one` ? B : never) : never;
+
+export function translatePlural(lang: Lang, base: PluralBase, n: number): string {
+  const d = dictionaries[lang];
+  return pluralize(n, { one: d[`${base}.one` as Key], other: d[`${base}.other` as Key] });
+}
 
 /** Looks up a key and fills `{name}` placeholders. */
 export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>): string {

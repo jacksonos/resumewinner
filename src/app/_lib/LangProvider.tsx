@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { errorText, translate, type Key, type Lang } from './i18n';
+import { errorText, translate, translatePlural, type Key, type Lang, type PluralBase } from './i18n';
 
 const STORAGE_KEY = 'cv.lang';
 const listeners = new Set<() => void>();
@@ -42,6 +42,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
 export function useT() {
   const { lang, setLang } = useContext(LangContext);
   const t = useCallback((key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars), [lang]);
+  const tp = useCallback((base: PluralBase, n: number) => translatePlural(lang, base, n), [lang]);
   const err = useCallback((code: unknown) => errorText(lang, code), [lang]);
-  return { t, err, lang, setLang };
+  return { t, tp, err, lang, setLang };
 }

@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { en, es, errorText, promptText, translate } from '@/app/_lib/i18n';
+import { en, es, errorText, pluralize, promptText, translate, translatePlural } from '@/app/_lib/i18n';
+
+describe('plurals', () => {
+  it('pluralize picks one only for exactly 1 and fills {n}', () => {
+    const f = { one: '{n} cosa', other: '{n} cosas' };
+    expect([0, 1, 2, 11].map((n) => pluralize(n, f))).toEqual(['0 cosas', '1 cosa', '2 cosas', '11 cosas']);
+  });
+  it('dropped bullets read correctly in both languages', () => {
+    expect(translatePlural('es', 'versions.dropped', 1)).toBe('1 viñeta descartada');
+    expect(translatePlural('es', 'versions.dropped', 3)).toBe('3 viñetas descartadas');
+    expect(translatePlural('en', 'versions.dropped', 1)).toBe('1 bullet dropped');
+    expect(translatePlural('en', 'versions.dropped', 0)).toBe('0 bullets dropped');
+  });
+});
 import { buildQuestions } from '@/application/interview';
 import type { Fact } from '@/domain/types';
 

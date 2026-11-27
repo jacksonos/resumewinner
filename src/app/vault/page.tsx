@@ -14,7 +14,7 @@ const GROUPS: { status: FactStatus; label: Key; chip: string; actions: Action[] 
 ];
 
 export default function Vault() {
-  const { t, err } = useT();
+  const { t, tp, err } = useT();
   const { data, reload: load } = useFetch<Fact[]>('/api/facts');
   const facts = Array.isArray(data) ? data : [];
   const [md, setMd] = useState('');
@@ -42,7 +42,7 @@ export default function Vault() {
     try {
       const r = await fetch('/api/import', { method: 'POST', body: JSON.stringify({ markdown: md }) });
       const j = await r.json();
-      setMsg(r.ok ? { ok: true, text: t('vault.import.ok', { added: j.added, kept: j.kept }) } : { ok: false, text: err(j.error) });
+      setMsg(r.ok ? { ok: true, text: t('vault.import.ok', { added: tp('vault.import.added', j.added), kept: tp('vault.import.kept', j.kept) }) } : { ok: false, text: err(j.error) });
     } catch {
       setMsg({ ok: false, text: err(null) });
     }

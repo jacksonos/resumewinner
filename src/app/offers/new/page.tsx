@@ -5,7 +5,7 @@ import { useT } from '../../_lib/LangProvider';
 import { clock, useElapsed } from '../../_lib/useElapsed';
 
 export default function NewOffer() {
-  const { t, err } = useT();
+  const { t, tp, err } = useT();
   const router = useRouter();
   const [raw, setRaw] = useState('');
   const [error, setError] = useState('');
@@ -38,7 +38,7 @@ export default function NewOffer() {
           <label htmlFor="raw">{t('offer.new.label')}</label>
           <textarea id="raw" className="input" rows={16} value={raw} disabled={busy} onChange={(e) => setRaw(e.target.value)}
             placeholder={t('offer.new.placeholder')} aria-describedby="raw-count" />
-          <p id="raw-count" className="small muted" style={{ marginTop: 'var(--space-2)' }}>{t('offer.new.count', { n: raw.length })}</p>
+          <p id="raw-count" className="small muted" style={{ marginTop: 'var(--space-2)' }}>{tp('offer.new.count', raw.length)}</p>
         </div>
         <div className="row">
           <button className="btn primary lg" onClick={submit} disabled={busy || !raw.trim()}>{busy ? t('offer.new.busy') : t('offer.new.btn')}</button>
