@@ -280,6 +280,7 @@ textarea.input { resize: vertical; line-height: 1.5; }
   .req-table, .req-table tbody, .req-table tr, .req-table td { display: block; }
   .req-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .req-table { background: none; border: 0; }
+  .req-table caption { display: block; width: 100%; }
   .req-table tr { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--space-3); padding: var(--space-2) 0; }
   .req-table tbody tr:nth-child(even) { background: var(--surface); }
   .req-table td { padding: var(--space-2) var(--space-4); }
