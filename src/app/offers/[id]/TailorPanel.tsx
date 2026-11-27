@@ -21,8 +21,8 @@ export default function TailorPanel({ offerId }: { offerId: string }) {
   const [job, setJob] = useState<TailorJob | null>(null);
   const [startErr, setStartErr] = useState('');
   const [starting, setStarting] = useState(false);
-  const running = !!jobId && (!job || job.status === 'running');
-  const elapsed = useElapsed(running && job ? job.startedAt : null);
+  const running = starting || (!!jobId && (!job || job.status === 'running'));
+  const elapsed = useElapsed(running && !starting && job ? job.startedAt : null);
 
   const finished = !!job && job.status !== 'running';
 
@@ -57,7 +57,7 @@ export default function TailorPanel({ offerId }: { offerId: string }) {
   };
 
   const failed = job?.status === 'error' ? err(job.error) : '';
-  const known = job && job.phase === 'verifying' && job.total > 0;
+  const known = !starting && job && job.phase === 'verifying' && job.total > 0;
 
   return (
     <section className="card stack" aria-labelledby="tailor-h">
@@ -66,7 +66,7 @@ export default function TailorPanel({ offerId }: { offerId: string }) {
 
       {running && (
         <div className="callout info" role="status">
-          <p><strong>{t(`phase.${job?.phase ?? 'selecting'}` as Key)}</strong>{known ? ` · ${t('phase.count', { done: job.done, total: job.total })}` : ''}</p>
+          <p><strong>{starting ? t('offer.tailor.starting') : t(`phase.${job?.phase ?? 'selecting'}` as Key)}</strong>{known ? ` · ${t('phase.count', { done: job.done, total: job.total })}` : ''}</p>
           <div className={`progress${known ? '' : ' indeterminate'}`} {...(known ? { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': job.total, 'aria-valuenow': job.done } : { 'aria-hidden': true })}>
             <span style={known ? { width: `${(job.done / job.total) * 100}%` } : undefined} />
           </div>
@@ -86,13 +86,12 @@ export default function TailorPanel({ offerId }: { offerId: string }) {
 
       {(failed || startErr) && <div className="callout bad" role="alert"><p>{failed || startErr}</p></div>}
 
-      {!running && (
-        <div className="row">
-          <button className="btn primary lg" onClick={start} disabled={starting}>
-            {failed || startErr ? t('offer.tailor.retry') : job?.status === 'done' ? t('offer.tailor.again') : t('offer.tailor.btn')}
-          </button>
-        </div>
-      )}
+      <div className="row">
+        <button className="btn primary lg" onClick={start} disabled={running}>
+          {starting ? t('offer.tailor.starting') : running ? t('offer.tailor.working')
+            : failed || startErr ? t('offer.tailor.retry') : job?.status === 'done' ? t('offer.tailor.again') : t('offer.tailor.btn')}
+        </button>
+      </div>
     </section>
   );
 }
