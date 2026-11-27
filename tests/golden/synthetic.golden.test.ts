@@ -38,6 +38,9 @@ describe.skipIf(!hasKey)('Synthetic intermediate candidate golden (real model)',
       report.facts = factsAfterImport.map((f) => ({ id: f.id, type: f.type, text: f.text, source: f.source, status: f.status }));
       expect(counts.unverified, `fact counts ${JSON.stringify(counts)}`).toBeGreaterThanOrEqual(1);
       expect(counts.gap, `fact counts ${JSON.stringify(counts)}`).toBeGreaterThanOrEqual(1);
+      const expHeadings = (/^## Experiencia\s*$([\s\S]*?)(?=^## )/m.exec(cv)?.[1].match(/^### /gm) ?? []).length;
+      const typeCount = (t: string) => factsAfterImport.filter((f) => f.type === t).length;
+      expect(typeCount('role'), `role facts=${typeCount('role')} experience headings=${expHeadings}; roles: ${JSON.stringify(factsAfterImport.filter((f) => f.type === 'role').map((f) => f.text))}`).toBe(expHeadings);
 
       const a1 = await analyzeOffer(deps, jd);
       phase('analyze1');
@@ -62,6 +65,9 @@ describe.skipIf(!hasKey)('Synthetic intermediate candidate golden (real model)',
       const questions = buildQuestions(factsAfterImport, findings);
       report.questions = questions.length;
       const confirmQs = questions.filter((q) => q.kind === 'confirm');
+      const metricQs = questions.filter((q) => q.kind === 'metric').length;
+      const parents = typeCount('role') + typeCount('project');
+      expect(metricQs, `metric questions=${metricQs} role+project facts=${parents}`).toBeLessThanOrEqual(parents);
       for (const q of confirmQs) applyAnswer(store, q, { questionId: q.id, action: 'confirm' });
       phase('interview');
 
