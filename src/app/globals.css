@@ -340,6 +340,13 @@ textarea.input { resize: vertical; line-height: 1.5; }
   .fact-text, .fact-edit { flex-basis: 100%; order: 2; }
   .fact-actions { order: 3; margin-left: 0; }
 }
+details > summary { cursor: pointer; list-style: none; min-height: 40px; display: flex; align-items: center; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: '▸'; margin-right: var(--space-2); color: var(--muted); transition: transform 0.15s; }
+details[open] > summary::before { transform: rotate(90deg); }
+details > summary h2 { margin: 0; }
+details > summary + * { margin-top: var(--space-3); }
+.panel > summary h2 { font-size: var(--text-lg); }
 .empty { text-align: center; }
 .danger-zone { margin-top: var(--space-6); padding: var(--space-5); border: 1px dashed var(--bad-fg); border-radius: var(--radius); }
 .danger-zone h2 { color: var(--bad-fg); font-size: var(--text-lg); }

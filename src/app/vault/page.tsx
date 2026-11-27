@@ -7,6 +7,8 @@ import { RESTORED_STATUS, statusAfterEdit } from '../_lib/factActions';
 import type { Key, PluralBase } from '../_lib/i18n';
 import type { Fact, FactStatus } from '@/domain/types';
 
+const LONG_GROUP = 8; // confirmed/rejected groups longer than this start collapsed
+
 type Action = 'confirm' | 'reject' | 'edit' | 'restore';
 const GROUPS: { status: FactStatus; label: Key; count: PluralBase; chip: string; actions: Action[] }[] = [
   { status: 'unverified', label: 'status.unverified', count: 'vault.group.unverified', chip: 'warn', actions: ['confirm', 'reject', 'edit'] },
@@ -64,15 +66,15 @@ export default function Vault() {
         <p>{t('vault.lead')}</p>
       </div>
 
-      <section className="card" aria-labelledby="import-h">
-        <h2 id="import-h">{t('vault.import.title')}</h2>
+      <details key={data ? 'loaded' : 'loading'} className="card panel" open={facts.length === 0}>
+        <summary><h2>{t('vault.import.title')}</h2></summary>
         <p className="muted">{t('vault.import.help')}</p>
         <label className="sr-only" htmlFor="md">{t('vault.import.title')}</label>
         <textarea id="md" className="input" rows={8} value={md} onChange={(e) => setMd(e.target.value)} placeholder={t('vault.import.placeholder')} />
         <div className="row" style={{ marginTop: 'var(--space-3)' }}>
           <button className="btn primary" onClick={doImport} disabled={!md.trim() || busy}>{busy ? t('vault.import.busy') : t('vault.import.btn')}</button>
         </div>
-      </section>
+      </details>
 
       {msg && <div className={`callout ${msg.ok ? 'ok' : 'bad'}`} role={msg.ok ? 'status' : 'alert'}><p>{msg.text}</p></div>}
 
@@ -87,8 +89,8 @@ export default function Vault() {
         const items = facts.filter((f) => f.status === status);
         if (!items.length) return null;
         return (
-          <section key={status} aria-labelledby={`g-${status}`}>
-            <h2 id={`g-${status}`} className="group-head">{t(label)} <span className={`chip ${chip}`} role="img" aria-label={tp(count, items.length)}>{items.length}</span></h2>
+          <details key={`${status}-${data ? 'l' : 'n'}`} className="group" open={status === 'unverified' || items.length <= LONG_GROUP}>
+            <summary><h2 className="group-head">{t(label)} <span className={`chip ${chip}`} role="img" aria-label={tp(count, items.length)}>{items.length}</span></h2></summary>
             <ul className="fact-list">
               {items.map((f) => (
                 <li key={f.id} className="fact">
@@ -119,7 +121,7 @@ export default function Vault() {
                 </li>
               ))}
             </ul>
-          </section>
+          </details>
         );
       })}
 
