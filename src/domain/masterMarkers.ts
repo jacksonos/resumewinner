@@ -4,7 +4,7 @@ const MARKER = /\[VERIFICAR\]|por confirmar/gi;
 const STOP = new Set(['de', 'la', 'el', 'los', 'las', 'del', 'al', 'un', 'una', 'y', 'a', 'en', 'con', 'por', 'para', 'ni', 'no', 'he', 'tengo',
   'trabajado', 'usado', 'nivel', 'basico', 'algunos', 'algunas', 'experiencia', 'the', 'of', 'and', 'with', 'in', 'to', 'experience', 'years', 'anos', 'curso', 'online']);
 
-const strip = (s: string) => s.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+export const strip = (s: string) => s.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 
 /** Deterministic read of the master markdown: gap-section items and lines flagged as unconfirmed. */
 export function parseMasterMarkers(markdown: string): { gapItems: MarkedLine[]; flagged: MarkedLine[] } {
