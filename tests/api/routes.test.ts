@@ -80,6 +80,16 @@ describe('import and facts', () => {
     expect(r.status).toBe(200);
     expect(deps.store.facts.get(id)).toMatchObject({ status: 'confirmed', text: 'Next.js' });
   });
+  it('PATCH can move a rejected fact back to unverified (and edit it) without confirming', async () => {
+    await importPost(json('POST', { markdown: MD }));
+    const id = factId('skill', 'Next.js');
+    await factPatch(json('PATCH', { status: 'gap' }), ctx(id));
+    expect((await factPatch(json('PATCH', { status: 'unverified' }), ctx(id))).status).toBe(200);
+    expect(deps.store.facts.get(id)!.status).toBe('unverified');
+    await factPatch(json('PATCH', { status: 'gap' }), ctx(id));
+    await factPatch(json('PATCH', { text: 'Next.js 16', status: 'unverified' }), ctx(id));
+    expect(deps.store.facts.get(id)).toMatchObject({ text: 'Next.js 16', status: 'unverified' });
+  });
   it('PATCH rejects bad status and unknown id', async () => {
     await importPost(json('POST', { markdown: MD }));
     const id = factId('skill', 'Next.js');

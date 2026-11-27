@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useFetch } from '../_lib/useFetch';
 import { useT } from '../_lib/LangProvider';
+import { RESTORED_STATUS, statusAfterEdit } from '../_lib/factActions';
 import type { Key } from '../_lib/i18n';
 import type { Fact, FactStatus } from '@/domain/types';
 
@@ -20,7 +21,7 @@ export default function Vault() {
   const [md, setMd] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string; status: FactStatus } | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
 
   const patch = async (id: string, body: object) => {
@@ -29,12 +30,12 @@ export default function Vault() {
     load();
   };
   const saveEdit = () => {
-    if (editing?.text.trim()) void patch(editing.id, { text: editing.text, status: 'confirmed' });
+    if (editing?.text.trim()) void patch(editing.id, { text: editing.text, status: statusAfterEdit(editing.status) });
     setEditing(null);
   };
   const run = (a: Action, f: Fact) => {
-    if (a === 'edit') setEditing({ id: f.id, text: f.text });
-    else void patch(f.id, { status: a === 'reject' ? 'gap' : 'confirmed' });
+    if (a === 'edit') setEditing({ id: f.id, text: f.text, status: f.status });
+    else void patch(f.id, { status: a === 'reject' ? 'gap' : a === 'restore' ? RESTORED_STATUS : 'confirmed' });
   };
   const doImport = async () => {
     setBusy(true);
@@ -96,7 +97,7 @@ export default function Vault() {
                     <>
                       <input
                         className="input fact-edit" autoFocus aria-label={t('vault.edit.label')} value={editing.text}
-                        onChange={(e) => setEditing({ id: f.id, text: e.target.value })}
+                        onChange={(e) => setEditing({ ...editing, text: e.target.value })}
                         onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null); }}
                       />
                       <span className="fact-actions">
