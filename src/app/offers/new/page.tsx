@@ -1,29 +1,57 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useT } from '../../_lib/LangProvider';
+import { clock, useElapsed } from '../../_lib/useElapsed';
 
 export default function NewOffer() {
+  const { t, err } = useT();
   const router = useRouter();
   const [raw, setRaw] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [since, setSince] = useState<number | null>(null);
+  const elapsed = useElapsed(since);
+  const busy = since !== null;
 
   const submit = async () => {
-    setBusy(true);
-    setErr('');
-    const r = await fetch('/api/offers', { method: 'POST', body: JSON.stringify({ raw }) });
-    const j = await r.json();
-    setBusy(false);
-    if (r.ok) router.push(`/offers/${j.offerId}`);
-    else setErr(j.error === 'LLM_NOT_CONFIGURED' ? 'No LLM provider is configured. Set OPENROUTER_API_KEY or ANTHROPIC_API_KEY in .env and restart the server.' : (j.error ?? 'Error'));
+    setSince(Date.now());
+    setError('');
+    try {
+      const r = await fetch('/api/offers', { method: 'POST', body: JSON.stringify({ raw }) });
+      const j = await r.json();
+      if (r.ok) { router.push(`/offers/${j.offerId}`); return; }
+      setError(err(j.error));
+    } catch {
+      setError(err(null));
+    }
+    setSince(null);
   };
 
   return (
-    <main>
-      <h1>New offer</h1>
-      <textarea rows={16} cols={80} value={raw} onChange={(e) => setRaw(e.target.value)} placeholder="Paste the job offer here" />
-      <div><button onClick={submit} disabled={busy || !raw.trim()}>{busy ? 'Analyzing...' : 'Analyze fit'}</button></div>
-      {err && <p role="alert">{err}</p>}
+    <main className="page">
+      <div className="page-head">
+        <h1>{t('offer.new.title')}</h1>
+        <p>{t('offer.new.lead')}</p>
+      </div>
+      <section className="card stack">
+        <div className="field">
+          <label htmlFor="raw">{t('offer.new.label')}</label>
+          <textarea id="raw" className="input" rows={16} value={raw} disabled={busy} onChange={(e) => setRaw(e.target.value)}
+            placeholder={t('offer.new.placeholder')} aria-describedby="raw-count" />
+          <p id="raw-count" className="small muted" style={{ marginTop: 'var(--space-2)' }}>{t('offer.new.count', { n: raw.length })}</p>
+        </div>
+        <div className="row">
+          <button className="btn primary lg" onClick={submit} disabled={busy || !raw.trim()}>{busy ? t('offer.new.busy') : t('offer.new.btn')}</button>
+        </div>
+        {busy && (
+          <div className="callout info" role="status">
+            <p><strong>{t('offer.new.analyzing', { time: clock(elapsed) })}</strong></p>
+            <div className="progress indeterminate" aria-hidden="true"><span /></div>
+            <p className="small" style={{ marginTop: 'var(--space-2)' }}>{t('offer.new.wait')}</p>
+          </div>
+        )}
+        {error && <div className="callout bad" role="alert"><p>{error}</p></div>}
+      </section>
     </main>
   );
 }

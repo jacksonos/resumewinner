@@ -254,6 +254,13 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .step-body h3 { margin: 0; font-size: var(--text-base); }
 .step-body p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 
+/* ---------- Versions ---------- */
+.version-list { list-style: none; display: grid; gap: var(--space-3); }
+.version { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.version-info { min-width: 0; flex: 1 1 260px; }
+.version-info h2 { font-size: var(--text-lg); margin-bottom: var(--space-1); overflow-wrap: anywhere; }
+.version-info p { margin-bottom: var(--space-2); }
+
 /* ---------- Interview ---------- */
 .interview { max-width: 640px; margin: 0 auto; display: grid; gap: var(--space-4); padding: var(--space-6) var(--space-5); }
 .interview.center { text-align: center; }

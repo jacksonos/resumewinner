@@ -1,34 +1,42 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useFetch } from '../_lib/useFetch';
+import { useT } from '../_lib/LangProvider';
+import DownloadButtons from '../_lib/DownloadButtons';
 
 interface Row { id: string; offerId: string; createdAt: string; title: string; company: string; dropped: number }
 
 export default function Versions() {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  useEffect(() => { void fetch('/api/versions').then((r) => r.json()).then(setRows); }, []);
+  const { t, lang } = useT();
+  const { data } = useFetch<Row[]>('/api/versions');
+  const rows = Array.isArray(data) ? data : null;
+  const fmt = (iso: string) => new Date(iso).toLocaleString(lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
-    <main>
-      <h1>Versions</h1>
-      {!rows ? <p>Loading...</p> : rows.length === 0 ? <p>No versions yet. <Link href="/offers/new">Analyze an offer</Link>.</p> : (
-        <table border={1} cellPadding={4}>
-          <thead><tr><th>Date</th><th>Offer</th><th>Dropped bullets</th><th>Download</th></tr></thead>
-          <tbody>
-            {rows.map((v) => (
-              <tr key={v.id}>
-                <td>{v.createdAt.slice(0, 16).replace('T', ' ')}</td>
-                <td><Link href={`/offers/${v.offerId}`}>{v.title} - {v.company}</Link></td>
-                <td>{v.dropped}</td>
-                <td>
-                  {(['md', 'docx', 'pdf'] as const).map((f) => (
-                    <span key={f}><a href={`/api/versions/${v.id}/export?format=${f}`}>{f}</a>{' '}</span>
-                  ))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <main className="page">
+      <div className="page-head">
+        <h1>{t('versions.title')}</h1>
+        <p>{t('versions.lead')}</p>
+      </div>
+      {!rows ? <p className="muted">{t('common.loading')}</p> : rows.length === 0 ? (
+        <section className="card empty">
+          <h2>{t('versions.empty.title')}</h2>
+          <p className="muted">{t('versions.empty.text')}</p>
+          <Link href="/offers/new" className="btn primary">{t('versions.empty.cta')}</Link>
+        </section>
+      ) : (
+        <ul className="version-list">
+          {rows.map((v) => (
+            <li key={v.id} className="card version">
+              <div className="version-info">
+                <h2><Link href={`/offers/${v.offerId}`}>{v.title || t('versions.untitled')}</Link></h2>
+                <p className="muted small">{[v.company, fmt(v.createdAt)].filter(Boolean).join(' · ')}</p>
+                <span className={`chip ${v.dropped ? 'warn' : 'ok'}`}>{v.dropped ? t('versions.dropped', { n: v.dropped }) : t('versions.noDropped')}</span>
+              </div>
+              <DownloadButtons versionId={v.id} />
+            </li>
+          ))}
+        </ul>
       )}
     </main>
   );
