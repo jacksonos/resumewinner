@@ -11,14 +11,16 @@ export default function Home() {
   const facts = Array.isArray(data) ? data : null;
   const unverified = facts?.filter((f) => f.status === 'unverified').length ?? 0;
 
-  const steps: { href: string; title: Key; text: Key; hint?: string }[] = [
-    { href: '/vault', title: 'home.s1.title', text: 'home.s1.text',
+  const hasFacts = !!facts && facts.length > 0;
+  const steps: { href: string; title: Key; text: Key; hint?: string; done?: boolean }[] = [
+    { href: '/vault', title: 'home.s1.title', text: 'home.s1.text', done: hasFacts,
       hint: facts ? (facts.length ? tp('home.s1.hint', facts.length) : t('home.s1.empty')) : undefined },
-    { href: '/interview', title: 'home.s2.title', text: 'home.s2.text',
-      hint: facts && facts.length ? (unverified ? t('home.s2.hint', { n: unverified }) : t('home.s2.done')) : undefined },
+    { href: '/interview', title: 'home.s2.title', text: 'home.s2.text', done: hasFacts && unverified === 0,
+      hint: hasFacts ? (unverified ? t('home.s2.hint', { n: unverified }) : t('home.s2.done')) : undefined },
     { href: '/offers/new', title: 'home.s3.title', text: 'home.s3.text' },
     { href: '/versions', title: 'home.s4.title', text: 'home.s4.text' },
   ];
+  const next = steps.findIndex((s) => !s.done); // the first pending step gets the primary button
 
   return (
     <main className="page">
@@ -31,12 +33,12 @@ export default function Home() {
       <ol className="steps">
         {steps.map((s, i) => (
           <li key={s.href} className="card step">
-            <span className="step-num" aria-hidden="true">{i + 1}</span>
+            <span className={`step-num${s.done ? ' done' : ''}`} aria-hidden="true">{s.done ? '✓' : i + 1}</span>
             <div className="step-body">
-              <h3>{t(s.title)}</h3>
+              <h3>{t(s.title)}{s.done && <span className="chip ok" style={{ marginLeft: 'var(--space-2)' }}>{t('home.stepDone')}</span>}</h3>
               <p>{t(s.text)}{s.hint ? <> · <strong>{s.hint}</strong></> : null}</p>
             </div>
-            <Link href={s.href} className={`btn${i === 0 ? ' primary' : ''}`}>{t('home.go')}<span className="sr-only"> {t(s.title)}</span></Link>
+            <Link href={s.href} className={`btn${i === next ? ' primary' : ''}`}>{t('home.go')}<span className="sr-only"> {t(s.title)}</span></Link>
           </li>
         ))}
       </ol>
