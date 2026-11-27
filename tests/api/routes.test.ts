@@ -15,6 +15,7 @@ import { POST as answerPost } from '@/app/api/interview/answer/route';
 import { POST as offersPost } from '@/app/api/offers/route';
 import { GET as offerGet } from '@/app/api/offers/[id]/route';
 import { POST as tailorPost } from '@/app/api/offers/[id]/tailor/route';
+import { GET as jobGet } from '@/app/api/tailor-jobs/[jobId]/route';
 import { GET as versionsGet } from '@/app/api/versions/route';
 import { GET as exportGet } from '@/app/api/versions/[id]/export/route';
 import { DELETE as dataDelete } from '@/app/api/data/route';
@@ -45,6 +46,21 @@ const json = (method: string, body: unknown, url = 'http://t/api/x') =>
   new Request(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const get = (url = 'http://t/api/x') => new Request(url);
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+
+/** Starts tailoring (202 + jobId) and polls the job route until it leaves 'running'. */
+const tailorJob = async (offerId: string) => {
+  const t = await tailorPost(json('POST', {}), ctx(offerId));
+  expect(t.status).toBe(202);
+  const { jobId } = await t.json();
+  for (let i = 0; i < 400; i++) {
+    const r = await jobGet(get(), { params: Promise.resolve({ jobId }) });
+    expect(r.status).toBe(200);
+    const job = await r.json();
+    if (job.status !== 'running') return job;
+    await new Promise((res) => setTimeout(res, 5));
+  }
+  throw new Error('job did not finish');
+};
 
 describe('import and facts', () => {
   it('imports markdown then lists facts', async () => {
@@ -132,11 +148,24 @@ describe('offers', () => {
     expect(fit.score).toBe(100);
     const saved = await (await offerGet(get(), ctx(offerId))).json();
     expect(saved.offer.company).toBe('Acme');
-    const t = await tailorPost(json('POST', {}), ctx(offerId));
-    expect(t.status).toBe(200);
-    expect((await t.json()).offerId).toBe(offerId);
+    const job = await tailorJob(offerId);
+    expect(job).toMatchObject({ status: 'done', phase: 'assembling' });
+    expect(deps.store.versions.get(job.versionId)!.offerId).toBe(offerId);
     expect((await offerGet(get(), ctx('nope'))).status).toBe(404);
     expect((await tailorPost(json('POST', {}), ctx('nope'))).status).toBe(404);
+  });
+  it('tailor job stores the error code when the LLM is not configured', async () => {
+    setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Acme')] }] });
+    await importPost(json('POST', { markdown: MD }));
+    const { offerId } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
+    delete process.env.ANTHROPIC_API_KEY;
+    deps.llm = createAnthropicLlm({});
+    expect(await tailorJob(offerId)).toMatchObject({ status: 'error', error: 'LLM_NOT_CONFIGURED' });
+  });
+  it('unknown tailor job -> 404 TAILOR_JOB_NOT_FOUND', async () => {
+    const r = await jobGet(get(), { params: Promise.resolve({ jobId: 'nope' }) });
+    expect(r.status).toBe(404);
+    expect(await r.json()).toEqual({ error: 'TAILOR_JOB_NOT_FOUND' });
   });
 });
 
@@ -145,7 +174,7 @@ describe('versions, export and wipe', () => {
     setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Acme')] }] });
     await importPost(json('POST', { markdown: MD }));
     const { offerId } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
-    return (await (await tailorPost(json('POST', {}), ctx(offerId))).json()).id as string;
+    return (await tailorJob(offerId)).versionId as string;
   };
   it('lists versions and exports markdown with headers', async () => {
     const id = await full();
