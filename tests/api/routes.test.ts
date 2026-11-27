@@ -29,6 +29,8 @@ const master: Canned['master'] = {
   ],
 };
 
+const MD = '## Experiencia\n### Dev at Orbit\n## Skills\n- Next.js [VERIFICAR]';
+
 let deps: Deps;
 let dir: string;
 const setup = (canned: Canned = { master }) => {
@@ -46,7 +48,7 @@ const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 describe('import and facts', () => {
   it('imports markdown then lists facts', async () => {
-    const r = await importPost(json('POST', { markdown: '# md' }));
+    const r = await importPost(json('POST', { markdown: MD }));
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ added: 2, kept: 0 });
     const facts = await (await factsGet(get())).json();
@@ -56,14 +58,14 @@ describe('import and facts', () => {
     expect((await importPost(json('POST', {}))).status).toBe(400);
   });
   it('PATCH changes status and text', async () => {
-    await importPost(json('POST', { markdown: '# md' }));
+    await importPost(json('POST', { markdown: MD }));
     const id = factId('skill', 'Next.js');
     const r = await factPatch(json('PATCH', { status: 'confirmed', text: 'Next.js' }), ctx(id));
     expect(r.status).toBe(200);
     expect(deps.store.facts.get(id)).toMatchObject({ status: 'confirmed', text: 'Next.js' });
   });
   it('PATCH rejects bad status and unknown id', async () => {
-    await importPost(json('POST', { markdown: '# md' }));
+    await importPost(json('POST', { markdown: MD }));
     const id = factId('skill', 'Next.js');
     expect((await factPatch(json('PATCH', { status: 'nope' }), ctx(id))).status).toBe(400);
     expect((await factPatch(json('PATCH', { status: 'gap' }), ctx('missing'))).status).toBe(404);
@@ -72,7 +74,7 @@ describe('import and facts', () => {
     deps.llm = createAnthropicLlm({ apiKey: '' });
     delete process.env.ANTHROPIC_API_KEY;
     expect((await factsGet(get())).status).toBe(200);
-    const r = await importPost(json('POST', { markdown: '# md' }));
+    const r = await importPost(json('POST', { markdown: MD }));
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ error: 'LLM_NOT_CONFIGURED' });
   });
@@ -80,7 +82,7 @@ describe('import and facts', () => {
 
 describe('interview', () => {
   it('lists questions and a confirm answer changes the fact status', async () => {
-    await importPost(json('POST', { markdown: '# md' }));
+    await importPost(json('POST', { markdown: MD }));
     const id = factId('skill', 'Next.js');
     const qs = await (await interviewGet(get())).json();
     const q = qs.find((x: { factId: string; kind: string }) => x.factId === id && x.kind === 'confirm');
@@ -125,7 +127,7 @@ describe('offers', () => {
   });
   it('analyzes, fetches and tailors an offer; unknown offer -> 404', async () => {
     setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Orbit')] }] });
-    await importPost(json('POST', { markdown: '# md' }));
+    await importPost(json('POST', { markdown: MD }));
     const { offerId, fit } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
     expect(fit.score).toBe(100);
     const saved = await (await offerGet(get(), ctx(offerId))).json();
@@ -141,7 +143,7 @@ describe('offers', () => {
 describe('versions, export and wipe', () => {
   const full = async () => {
     setup({ master, offer, mappings: [{ requirementId: 'r1', coverage: 'covered', factIds: [factId('role', 'Dev at Orbit')] }] });
-    await importPost(json('POST', { markdown: '# md' }));
+    await importPost(json('POST', { markdown: MD }));
     const { offerId } = await (await offersPost(json('POST', { raw: 'some offer' }))).json();
     return (await (await tailorPost(json('POST', {}), ctx(offerId))).json()).id as string;
   };

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { importMaster, factId } from '@/application/importMaster';
 import { openStore } from '@/adapters/sqlite/db';
+import { buildQuestions } from '@/application/interview';
 import { FakeLlm } from '../fakes/fakeLlm';
 import type { ExtractedFact } from '@/application/ports';
 
@@ -11,11 +12,12 @@ const facts: ExtractedFact[] = [
   { type: 'skill', text: 'Next.js [VERIFICAR]', section: 'Skills', tags: [] },
 ];
 const setup = () => ({ store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts } }) });
+const MD = '## Experiencia\n### Dev at Orbit\n- Built API\n## Skills\n- Next.js [VERIFICAR]';
 
 describe('importMaster', () => {
   it('stores facts and profile with status rules and parent link', async () => {
     const d = setup();
-    expect(await importMaster(d, '# md')).toEqual({ added: 3, kept: 0 });
+    expect(await importMaster(d, MD)).toEqual({ added: 3, kept: 0 });
     expect(d.store.facts.all()).toHaveLength(3);
     expect(d.store.profile.get()).toEqual(profile);
     const role = d.store.facts.get(factId('role', 'Dev at Orbit'))!;
@@ -24,10 +26,10 @@ describe('importMaster', () => {
   });
   it('is idempotent and keeps user-changed status', async () => {
     const d = setup();
-    await importMaster(d, '# md');
+    await importMaster(d, MD);
     const id = factId('skill', 'Next.js');
     d.store.facts.setStatus(id, 'gap');
-    expect(await importMaster(d, '# md')).toEqual({ added: 0, kept: 3 });
+    expect(await importMaster(d, MD)).toEqual({ added: 0, kept: 3 });
     expect(d.store.facts.all()).toHaveLength(3);
     expect(d.store.facts.get(id)!.status).toBe('gap');
   });
@@ -71,6 +73,61 @@ describe('importMaster', () => {
   it('factId normalizes text', () => {
     expect(factId('skill', ' C#  ')).toBe(factId('skill', 'c#'));
     expect(factId('skill', 'C#')).toHaveLength(12);
+  });
+});
+
+describe('importMaster roles and projects come from the markdown structure', () => {
+  const md = ['# Ana', '## Experiencia', '### Dev, Acme (2023-07 – 2025-10)', '- Built the API.', '- Fixed bugs.',
+    '### Junior, Nexa (2022-02 – 2023-06)', '- Supported users.',
+    '## Proyectos', '- **Agenda**: API de citas.', '- Docker para ejecutarla.', '### Tienda', '- Carrito de compras.',
+    '## Habilidades', '- Java 17', '## Brechas conocidas', '- .NET', '## Educación', '- Next.js (curso) [VERIFICAR]'].join('\n');
+  // the model labels every bullet as a role
+  const bad: ExtractedFact[] = [
+    { type: 'role', text: 'Dev, Acme', section: 'Experiencia', period: { start: '2023-07', end: '2025-10' }, tags: [] },
+    { type: 'role', text: 'Built the API.', section: 'Experiencia', tags: [] },
+    { type: 'role', text: 'Fixed bugs.', section: 'Experiencia', tags: [] },
+    { type: 'role', text: 'Junior, Nexa', section: 'Experiencia', period: { start: '2022-02', end: '2023-06' }, tags: [] },
+    { type: 'role', text: 'Supported users.', section: 'Experiencia', tags: [] },
+    { type: 'project', text: 'Agenda', section: 'Proyectos', tags: [] },
+    { type: 'project', text: 'Docker para ejecutarla.', section: 'Proyectos', tags: [] },
+    { type: 'role', text: 'Tienda', section: 'Proyectos', tags: [] }, // heading project typed role: wrong kind, demoted
+    { type: 'project', text: 'Carrito de compras.', section: 'Proyectos', tags: [] },
+    { type: 'skill', text: 'Java 17', section: 'Habilidades', tags: [] },
+  ];
+  const mk = () => ({ store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: bad } }) });
+  const ofType = (d: ReturnType<typeof mk>, t: string) => d.store.facts.all().filter((f) => f.type === t).map((f) => f.text).sort();
+
+  it('keeps real roles and projects, demotes mislabeled bullets with the right parent', async () => {
+    const d = mk();
+    await importMaster(d, md);
+    expect(ofType(d, 'role')).toEqual(['Dev, Acme', 'Junior, Nexa']);
+    expect(ofType(d, 'project')).toEqual(['Agenda']);
+    const parent = (text: string) => d.store.facts.all().find((f) => f.text === text)!;
+    const id = (t: 'role' | 'project', text: string) => factId(t, text);
+    expect(parent('Built the API.')).toMatchObject({ type: 'achievement', parentId: id('role', 'Dev, Acme') });
+    expect(parent('Fixed bugs.').parentId).toBe(id('role', 'Dev, Acme'));
+    expect(parent('Supported users.').parentId).toBe(id('role', 'Junior, Nexa'));
+    expect(parent('Docker para ejecutarla.')).toMatchObject({ type: 'achievement', parentId: id('project', 'Agenda') });
+    expect(parent('Tienda').type).toBe('achievement');
+    expect(parent('Carrito de compras.').type).toBe('achievement');
+    expect(parent('Java 17').parentId).toBeUndefined();
+  });
+  it('asks metric questions only for real roles and projects', async () => {
+    const d = mk();
+    await importMaster(d, md);
+    const qs = buildQuestions(d.store.facts.all(), []).filter((q) => q.kind === 'metric');
+    expect(qs).toHaveLength(3);
+  });
+  it('is idempotent and statuses still come from the markers and gaps', async () => {
+    const d = mk();
+    const first = await importMaster(d, md);
+    const n = d.store.facts.all().length;
+    expect(await importMaster(d, md)).toEqual({ added: 0, kept: first.added });
+    expect(d.store.facts.all()).toHaveLength(n);
+    const st = (t: string) => d.store.facts.all().find((f) => f.text.includes(t))!;
+    expect(st('.NET').status).toBe('gap');
+    expect(st('Next.js').status).toBe('unverified');
+    expect(st('Dev, Acme').status).toBe('confirmed');
   });
 });
 
