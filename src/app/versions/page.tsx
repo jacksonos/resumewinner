@@ -13,7 +13,7 @@ export default function Versions() {
   const fmt = (iso: string) => new Date(iso).toLocaleString(lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
-    <main id="main" className="page">
+    <main id="main" tabIndex={-1} className="page">
       <div className="page-head">
         <h1>{t('versions.title')}</h1>
         <p>{t('versions.lead')}</p>

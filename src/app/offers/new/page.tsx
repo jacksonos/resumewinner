@@ -28,7 +28,7 @@ export default function NewOffer() {
   };
 
   return (
-    <main id="main" className="page">
+    <main id="main" tabIndex={-1} className="page">
       <div className="page-head">
         <h1>{t('offer.new.title')}</h1>
         <p>{t('offer.new.lead')}</p>

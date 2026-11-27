@@ -23,7 +23,7 @@ export default function Home() {
   const next = steps.findIndex((s) => !s.done); // the first pending step gets the primary button
 
   return (
-    <main id="main" className="page">
+    <main id="main" tabIndex={-1} className="page">
       <section className="hero">
         <h1>{t('home.title')}</h1>
         <p>{t('home.lead')}</p>
