@@ -163,6 +163,22 @@ a:hover { color: var(--accent-hover); }
 }
 .lang-toggle button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .lang-toggle button:focus-visible { outline-offset: -3px; }
+.nav-links a:focus-visible { outline-offset: -3px; }
+
+/* mobile: brand + toggle on one row, links in one scrollable row below */
+@media (max-width: 700px) {
+  .site-header .inner { flex-wrap: wrap; row-gap: 0; }
+  .brand { order: 1; }
+  .lang-toggle { order: 2; margin-left: auto; }
+  .nav-links {
+    order: 3; flex: 1 0 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto;
+    scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    padding-right: 28px;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a { white-space: nowrap; }
+}
 
 /* ---------- Components ---------- */
 .card {
