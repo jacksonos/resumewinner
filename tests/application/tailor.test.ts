@@ -130,6 +130,24 @@ describe('tailorResume dedupe', () => {
       expect(await runWith([r1, r2])).toEqual([r1.text]);
       expect(await runWith([r2, r1])).toEqual([r1.text]);
     });
+    it('collapses a strict subset bullet by overlap coefficient, keeping the one citing more facts', async () => {
+      const store = withFacts();
+      store.facts.upsertMany([
+        fact('u1', 'achievement', 'Algunas pantallas con React', 'confirmed', { parentId: 'new' }),
+        fact('u2', 'achievement', 'Corrección de errores y soporte a usuarios', 'confirmed', { parentId: 'new' }),
+      ]);
+      const A = b('Desarrollé algunas pantallas con React y realicé corrección de errores y soporte a usuarios.', ['u1', 'u2']);
+      const B = b('Desarrollo de algunas pantallas con React.', ['u1']);
+      for (const order of [[A, B], [B, A]]) {
+        const v = await tailorResume({ llm: bullets(order), store }, 'o1');
+        expect(v.doc.sections.find((s) => s.heading === 'Experiencia')!.entries![0].bullets).toEqual([A.text]);
+      }
+    });
+    it('keeps bullets sharing one fact but describing different things', async () => {
+      const A = b('Desarrollo de servicios REST con Java 17 y Spring Boot en el equipo de pagos y facturación.', ['p2', 'new']);
+      const B = b('Liderazgo del equipo.', ['new']);
+      expect(await runWith([A, B])).toEqual([A.text, B.text]);
+    });
     it('keeps the bullet citing more facts', async () => {
       const more = b('Desarrollo de servicios REST con Java 17.', ['p2', 'new']);
       expect(await runWith([r1, more])).toEqual([more.text]);

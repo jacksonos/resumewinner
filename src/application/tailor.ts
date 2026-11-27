@@ -18,11 +18,19 @@ const jaccard = (a: string, b: string) => {
 const numbers = (s: string) => new Set(s.match(/\d+/g));
 const subset = <T>(a: T[], b: T[]) => a.every((x) => b.includes(x));
 
-/** Same evidence, reworded: fact set nested and >=0.5 token overlap, or the same numbers and >=0.4 overlap. */
+/** |A∩B| / min(|A|,|B|) over token sets: high when the shorter text is contained in the longer. */
+const overlapCoef = (a: string, b: string) => {
+  const x = new Set(a.split(' ')), y = new Set(b.split(' '));
+  return [...x].filter((t) => y.has(t)).length / Math.min(x.size, y.size);
+};
+
+/** Same evidence, reworded: equal fact sets and Jaccard >=0.5, or nested fact sets and overlap coefficient >=0.75, or the same numbers and Jaccard >=0.4. */
 function sameEvidence(a: Bullet, b: Bullet): boolean {
   const [x, y] = [normalize(a.text), normalize(b.text)];
   const j = jaccard(x, y);
-  if ((subset(a.factIds, b.factIds) || subset(b.factIds, a.factIds)) && j >= 0.5) return true;
+  const [ab, ba] = [subset(a.factIds, b.factIds), subset(b.factIds, a.factIds)];
+  if (ab && ba && j >= 0.5) return true;
+  if ((ab || ba) && overlapCoef(x, y) >= 0.75) return true;
   const [nx, ny] = [numbers(x), numbers(y)];
   return nx.size > 0 && nx.size === ny.size && [...nx].every((n) => ny.has(n)) && j >= 0.4;
 }
