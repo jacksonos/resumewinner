@@ -131,6 +131,32 @@ describe('importMaster roles and projects come from the markdown structure', () 
   });
 });
 
+describe('importMaster demotion needs parseable entries of that kind', () => {
+  const llm: ExtractedFact[] = [
+    { type: 'role', text: 'Dev, Acme', section: 'X', tags: [] },
+    { type: 'role', text: 'Built the API.', section: 'X', tags: [] },
+    { type: 'project', text: 'Agenda', section: 'Y', tags: [] },
+    { type: 'project', text: 'Docker para ejecutarla.', section: 'Y', tags: [] },
+  ];
+  const types = async (md: string) => {
+    const d = { store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: llm } }) };
+    await importMaster(d, md);
+    return Object.fromEntries(d.store.facts.all().map((f) => [f.text, f.type]));
+  };
+  it('unrecognized section names keep the model types', async () => {
+    const t = await types('## Otros\n### Dev, Acme\n- Built the API.\n## Cosas\n- **Agenda**\n- Docker para ejecutarla.');
+    expect(t).toEqual({ 'Dev, Acme': 'role', 'Built the API.': 'role', Agenda: 'project', 'Docker para ejecutarla.': 'project' });
+  });
+  it('recognized headings (including wider names) still demote', async () => {
+    const t = await types('## Work History\n### Dev, Acme\n- Built the API.\n## Portafolio\n- **Agenda**\n- Docker para ejecutarla.');
+    expect(t).toEqual({ 'Dev, Acme': 'role', 'Built the API.': 'achievement', Agenda: 'project', 'Docker para ejecutarla.': 'achievement' });
+  });
+  it('each kind is independent', async () => {
+    const t = await types('## Experience\n### Dev, Acme\n- Built the API.\n## Cosas\n- **Agenda**\n- Docker para ejecutarla.');
+    expect(t).toEqual({ 'Dev, Acme': 'role', 'Built the API.': 'achievement', Agenda: 'project', 'Docker para ejecutarla.': 'project' });
+  });
+});
+
 describe('importMaster marker cleaning', () => {
   const md = ['# Ana', '## Habilidades', '- AWS S3 (por confirmar)', '## Experiencia', '- TDD en algunos módulos, por confirmar.'].join('\n');
   const raw: ExtractedFact[] = [

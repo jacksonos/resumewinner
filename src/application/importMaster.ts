@@ -14,9 +14,10 @@ export async function importMaster(
   const { profile, facts: extracted } = await deps.llm.extractMaster(markdown);
   deps.store.profile.set(profile);
   // Roles/projects must not depend on LLM fidelity either: the type survives only if the text names a real heading/entry; else demote.
+  // Per kind, and only when the markdown has parseable entries of that kind (unrecognized headings: trust the model).
   const { entries } = parseMasterStructure(markdown);
   const facts = extracted.map((e) =>
-    (e.type === 'role' || e.type === 'project') && !entries.some((s) => s.kind === e.type && overlapsFlagged(e.text, s.title))
+    (e.type === 'role' || e.type === 'project') && entries.some((s) => s.kind === e.type) && !entries.some((s) => s.kind === e.type && overlapsFlagged(e.text, s.title))
       ? { ...e, type: 'achievement' as FactType } : e);
   const isParent = (t: FactType) => t === 'role' || t === 'project';
   const roleIds = new Map(facts.filter((f) => isParent(f.type)).map((f) => [f.text, factId(f.type, cleanMarkers(f.text))]));

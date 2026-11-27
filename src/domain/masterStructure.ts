@@ -5,7 +5,7 @@ export interface MasterEntry { section: string; title: string; kind: 'role' | 'p
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const BOLD = /^\s*(?:[-*+]\s+)?\*\*(.+?)\*\*/;
 const kindOf = (section: string): MasterEntry['kind'] | undefined =>
-  /experiencia|experience|trayectoria/i.test(section) ? 'role' : /proyectos|projects/i.test(section) ? 'project' : undefined;
+  /experiencia|experience|trayectoria|employment|work history|historial|career/i.test(section) ? 'role' : /proyectos|projects|portafolio|portfolio/i.test(section) ? 'project' : undefined;
 
 /** Deterministic read of the master markdown: the real roles and projects (headings level 3-4, or bold list items for projects). */
 export function parseMasterStructure(markdown: string): { entries: MasterEntry[] } {
