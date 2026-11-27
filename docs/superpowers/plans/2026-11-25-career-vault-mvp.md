@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A local-first Next.js app where Ana imports `master-cv-es.md` into a fact vault, confirms facts, pastes a job offer, gets an honest fit report, and exports a tailored resume built only from confirmed facts.
+**Goal:** A local-first Next.js app where the user imports their master CV (`master-cv-es.md`) into a fact vault, confirms facts, pastes a job offer, gets an honest fit report, and exports a tailored resume built only from confirmed facts.
 
 **Architecture:** Hexagonal. `domain` (pure rules: periods, fit, verify) ← `application` (use cases against ports) ← `adapters` (SQLite/Drizzle, Anthropic, docx/HTML renderers) ← `src/app` (thin pages and route handlers). Use cases are tested with an in-memory DB and a `FakeLlm`; the real LLM is only exercised by one gated golden test.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Repo root `C:\Users\user\Documents\projects\career-vault`; Node 22; commands assume npm.
+- Repo root `career-vault`; Node 22; commands assume npm.
 - `src/domain/**` and `src/application/**` import no framework, DB or SDK code (only `ports.ts` interfaces).
 - A fact whose `status !== 'confirmed'` never appears in a rendered resume, and never counts toward `score` (only toward `ceiling`).
 - Offer Fit score: weights must=3, nice=1; coverage covered=1, partial=0.5, gap=0; `score = round(100·Σw·c / Σw)`.
@@ -20,13 +20,13 @@
 - Models: `claude-haiku-5-5` for extraction, `claude-sonnet-5-5` for mapping, tailoring and entailment. Key from `ANTHROPIC_API_KEY`.
 - Resume output: single column, standard headings, no tables/images; language follows the offer. docx design: Calibri, accent `#1F4E79`, name 22–24pt, caps letter-spaced section headings with bottom border, dates right-aligned, real bullets, hyperlinks.
 - Data stays local: `data/` (SQLite file + exports) and `.env.local` are git-ignored; `DELETE /api/data` wipes DB and exports.
-- Commits: Conventional Commits. Per Ana's global CLAUDE.md, no `Co-Authored-By: Claude` and no "Generated with Claude Code" lines.
+- Commits: Conventional Commits. Per the user's global CLAUDE.md, no `Co-Authored-By: Claude` and no "Generated with Claude Code" lines.
 
 ## Review Focus
 
 - Offer text empty or whitespace → HTTP 400, nothing stored (Task 11).
 - Offer yields zero requirements → error `NO_REQUIREMENTS`, never a score of 0/100 from divide-by-zero (Task 7).
-- Importing the same master twice → no duplicate facts, and facts Ana already confirmed/rejected keep their status (Task 5).
+- Importing the same master twice → no duplicate facts, and facts the user already confirmed/rejected keep their status (Task 5).
 - Numbers formatted differently (`3 000` vs `3000`, `3,5` vs `3.5`) must match in the verifier (Task 3).
 - `ANTHROPIC_API_KEY` missing → vault, interview and facts pages still work; LLM routes return a readable 503 `LLM_NOT_CONFIGURED`, not a stack trace (Task 10, 11).
 
@@ -60,7 +60,7 @@
   - `unionMonths([{start:'2021-12',end:'2022-12'}], '2026-11') === 13`
   - overlapping `[2024-12..2025-01]` + `[2025-01..2026-07]` → 20
   - `end: null` with `now='2026-11'` and `start='2026-07'` → 5
-  - Ana's six periods (Fibra Co 2021-12..2022-12, Hospital 2023-03..2023-09, Fibra Labs 2024-12..2025-01, Andes Bank 2025-01..2026-07, Nexa Corp 2025-06..2026-05, Orbit 2026-07..null) at `now='2026-11'` → 44, `yearsMonths(44)` → `{years:3, months:8}`
+  - six periods (Nexa 2021-12..2022-12, Clinica Sur 2023-03..2023-09, Fibra Co 2024-12..2025-01, Acme 2025-01..2026-07, Andes 2025-06..2026-05, Orbit 2026-07..null) at `now='2026-11'` → 44, `yearsMonths(44)` → `{years:3, months:8}`
   - `start` after `end` → throws `Error('INVALID_PERIOD')`
 - [ ] **Step 2:** `npx vitest run tests/domain/period.test.ts` → FAIL (module missing).
 - [ ] **Step 3:** Implement `unionMonths` by converting to month indexes, sorting, merging overlapping or adjacent intervals.
@@ -85,7 +85,7 @@
   ```
 
 - [ ] **Step 1: Failing tests.**
-  - `findOverlaps`: Andes Bank (2025-01..2026-07) vs Nexa Corp Bank One (2025-06..2026-02) → one finding listing both ids; non-overlapping roles → `[]`.
+  - `findOverlaps`: Acme (2025-01..2026-07) vs Andes (2025-06..2026-02) → one finding listing both ids; non-overlapping roles → `[]`.
   - `computeFit` with 2 must + 1 nice: req A covered by a `confirmed` fact, req B covered only by an `unverified` fact, req C (nice) `gap` → `score === 43`, `ceiling === 86`, item B has `coverage:'covered'`, `effective:'gap'`.
   - `partial` counts 0.5: one must `partial` backed by confirmed → `score === 50`.
   - Mapping missing for a requirement → treated as gap.
@@ -165,7 +165,7 @@
     // methods added in later tasks: extractOffer, mapRequirements, writeBullets, entails
   }
   ```
-- Produces: `statusFromSource(section: string, text: string): FactStatus` — section matching `/brechas|gaps/i` → `gap`; text containing `[VERIFICAR]` or `por confirmar` (case-insensitive) → `unverified`; else `confirmed` (builder's call: the master is Ana's own document).
+- Produces: `statusFromSource(section: string, text: string): FactStatus` — section matching `/brechas|gaps/i` → `gap`; text containing `[VERIFICAR]` or `por confirmar` (case-insensitive) → `unverified`; else `confirmed` (builder's call: the master is the user's own document).
 - Produces: `factId(type: FactType, text: string): string` = first 12 hex of sha1 of `type + '|' + normalized text`; `importMaster(deps: { llm: LlmPort; store: Store }, markdown: string): Promise<{ added: number; kept: number }>`.
 
 - [ ] **Step 1: Failing tests.** `statusFromSource` three cases. `importMaster` with `FakeLlm.extractMaster` returning 3 facts → store has 3, profile saved. Run twice → still 3, `added` 0 on second run. After `setStatus(id,'gap')`, re-import → that fact stays `gap`. `parentText` resolves to the `parentId` of the matching role fact.
@@ -301,10 +301,10 @@
 ### Task 12: Golden test and README
 
 **Files:**
-- Create: `tests/golden/real-cv.golden.test.ts`, `tests/golden/fixtures/job-offer-fullstack-dotnet.txt` (the pasted Acme JD), `README.md`
+- Create: `tests/golden/real-cv.golden.test.ts`, `tests/golden/fixtures/job-offer-fullstack-dotnet.txt` (the pasted job offer), `README.md`
 - Modify: `package.json` (`"test:golden": "vitest run tests/golden"`)
 
-- [ ] **Step 1: Write the golden test** (skipped unless `ANTHROPIC_API_KEY` is set): import `../master-cv-repo/master-cv-es.md`, analyze the Acme JD, tailor, then assert: `fit.score` between 55 and 80 and `ceiling >= score`; the markdown has no `/4\+/`, no `Java 25`; if the `Next.js` fact is not `confirmed`, the resume text lacks "Next.js"; `unionMonths` over imported role periods is 44 or 45 months; running `analyzeOffer` twice yields identical `fit`.
+- [ ] **Step 1: Write the golden test** (skipped unless `ANTHROPIC_API_KEY` is set): import `$GOLDEN_REAL_CV_PATH` (the master CV markdown), analyze the job offer, tailor, then assert: `fit.score` between 55 and 80 and `ceiling >= score`; the markdown has no `/4\+/`, no `Java 25`; if the `Next.js` fact is not `confirmed`, the resume text lacks "Next.js"; `unionMonths` over imported role periods is 44 or 45 months; running `analyzeOffer` twice yields identical `fit`.
 - [ ] **Step 2:** `npm run test:golden` with a key → PASS. Record the actual numbers in the README; if the date-union differs from 44–45, reconcile against `master-cv-es.md` periods before loosening the assertion.
 - [ ] **Step 3:** README: what it is, setup (`.env.local`), the flow, the "never claims unconfirmed facts" rule, delete-all.
 - [ ] **Step 4:** Commit `docs: golden test and readme`.
