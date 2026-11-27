@@ -253,3 +253,20 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .step-body { flex: 1; min-width: 0; }
 .step-body h3 { margin: 0; font-size: var(--text-base); }
 .step-body p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+
+/* ---------- Vault ---------- */
+.group-head { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-lg); }
+.fact-list { list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.fact { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.fact + .fact { border-top: 1px solid var(--border); }
+.fact-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fact-edit { flex: 1; min-width: 0; }
+.fact-actions { display: flex; gap: var(--space-2); margin-left: auto; flex: none; }
+@media (max-width: 600px) {
+  .fact { flex-wrap: wrap; }
+  .fact-text, .fact-edit { flex-basis: 100%; order: 2; }
+  .fact-actions { order: 3; margin-left: 0; }
+}
+.empty { text-align: center; }
+.danger-zone { margin-top: var(--space-6); padding: var(--space-5); border: 1px dashed var(--bad-fg); border-radius: var(--radius); }
+.danger-zone h2 { color: var(--bad-fg); font-size: var(--text-lg); }
