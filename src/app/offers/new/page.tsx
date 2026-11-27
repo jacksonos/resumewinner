@@ -15,7 +15,7 @@ export default function NewOffer() {
     const j = await r.json();
     setBusy(false);
     if (r.ok) router.push(`/offers/${j.offerId}`);
-    else setErr(j.error === 'LLM_NOT_CONFIGURED' ? 'ANTHROPIC_API_KEY is not set (.env.local).' : (j.error ?? 'Error'));
+    else setErr(j.error === 'LLM_NOT_CONFIGURED' ? 'No LLM provider is configured. Set OPENROUTER_API_KEY or ANTHROPIC_API_KEY in .env and restart the server.' : (j.error ?? 'Error'));
   };
 
   return (

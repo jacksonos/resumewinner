@@ -29,7 +29,7 @@ export default function OfferView() {
     const j = await r.json();
     setBusy(false);
     if (r.ok) setVersionId(j.id);
-    else setErr(j.error === 'LLM_NOT_CONFIGURED' ? 'ANTHROPIC_API_KEY is not set (.env.local).' : j.error);
+    else setErr(j.error === 'LLM_NOT_CONFIGURED' ? 'No LLM provider is configured. Set OPENROUTER_API_KEY or ANTHROPIC_API_KEY in .env and restart the server.' : j.error);
   };
 
   if (!data) return <main><h1>Offer</h1><p>{err || 'Loading...'}</p></main>;
