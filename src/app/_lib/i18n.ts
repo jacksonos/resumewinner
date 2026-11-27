@@ -63,6 +63,27 @@ export const es = {
   'vault.danger.confirm': '¿Seguro que quieres borrar TODOS los datos locales?',
   'vault.danger.yes': 'Sí, borrar todo',
   'vault.deleted': 'Se borraron todos los datos.',
+  'interview.title': 'Entrevista',
+  'interview.progress': 'Pregunta {n} de {m}',
+  'interview.progressLabel': 'Progreso de la entrevista',
+  'interview.confirm': 'Sí, es cierto',
+  'interview.reject': 'No, rechazar',
+  'interview.skip': 'Omitir por ahora',
+  'interview.edit.label': 'O corrígelo con tus palabras',
+  'interview.edit.placeholder': 'Texto corregido',
+  'interview.metric.label': 'Tu número real',
+  'interview.metric.placeholder': 'Ej.: 30 000 usuarios activos',
+  'interview.metric.hint': 'Una buena respuesta es un dato real y comprobable, por ejemplo "redujimos la carga de 4 s a 1,2 s" o "30 000 usuarios activos". Si no lo sabes con certeza, omite la pregunta.',
+  'interview.save.disabled': 'Escribe algo para poder guardar.',
+  'interview.save.edit': 'Se guardará tu texto y el hecho quedará confirmado.',
+  'interview.save.metric': 'Se guardará como una métrica confirmada de este puesto.',
+  'interview.done.title': '¡No quedan preguntas!',
+  'interview.done.text': 'Tus hechos están al día. El siguiente paso es pegar una oferta para ver cuánto encajas.',
+  'interview.done.next': 'Pegar una oferta',
+  'interview.done.vault': 'Volver a la bóveda',
+  'q.confirm': '¿Es cierto esto? "{a}"',
+  'q.metric': '¿Tienes algún número real para "{a}"?',
+  'q.overlap': '"{a}" coincide en fechas con "{b}". Revisa si ambos son correctos.',
   'err.EMPTY_OFFER': 'Pega el texto de la oferta antes de analizarla.',
   'err.NO_REQUIREMENTS': 'No se encontraron requisitos en el texto. Revisa que sea una oferta completa.',
   'err.LLM_NOT_CONFIGURED': 'No hay ningún proveedor de IA configurado. Define la clave del proveedor en el archivo .env y reinicia el servidor.',
@@ -141,6 +162,27 @@ export const en: Record<Key, string> = {
   'vault.danger.confirm': 'Are you sure you want to delete ALL local data?',
   'vault.danger.yes': 'Yes, delete everything',
   'vault.deleted': 'All data was deleted.',
+  'interview.title': 'Interview',
+  'interview.progress': 'Question {n} of {m}',
+  'interview.progressLabel': 'Interview progress',
+  'interview.confirm': 'Yes, that is true',
+  'interview.reject': 'No, reject',
+  'interview.skip': 'Skip for now',
+  'interview.edit.label': 'Or fix it in your own words',
+  'interview.edit.placeholder': 'Corrected text',
+  'interview.metric.label': 'Your real number',
+  'interview.metric.placeholder': 'E.g. 30,000 active users',
+  'interview.metric.hint': 'A good answer is a real, verifiable figure, for example "we cut load time from 4 s to 1.2 s" or "30,000 active users". If you are not sure, skip the question.',
+  'interview.save.disabled': 'Type something to enable saving.',
+  'interview.save.edit': 'Your text will be saved and the fact will be confirmed.',
+  'interview.save.metric': 'It will be saved as a confirmed metric for this role.',
+  'interview.done.title': 'No questions left!',
+  'interview.done.text': 'Your facts are up to date. The next step is pasting a job offer to see how well you fit.',
+  'interview.done.next': 'Paste a job offer',
+  'interview.done.vault': 'Back to the vault',
+  'q.confirm': 'Is this true? "{a}"',
+  'q.metric': 'Any real number for "{a}"?',
+  'q.overlap': '"{a}" overlaps in dates with "{b}". Check that both are correct.',
   'err.EMPTY_OFFER': 'Paste the job offer text before analyzing it.',
   'err.NO_REQUIREMENTS': 'No requirements were found in the text. Make sure it is a complete job offer.',
   'err.LLM_NOT_CONFIGURED': 'No AI provider is configured. Set the provider key in the .env file and restart the server.',
@@ -161,6 +203,21 @@ export const dictionaries: Record<Lang, Record<Key, string>> = { es, en };
 export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
   const s = dictionaries[lang][key];
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+}
+
+const PROMPTS: [RegExp, Key][] = [
+  [/^Is this true\? "([\s\S]*)"$/, 'q.confirm'],
+  [/^Any real number for "([\s\S]*)"\?$/, 'q.metric'],
+  [/^"([\s\S]*)" overlaps "([\s\S]*)"$/, 'q.overlap'],
+];
+
+/** The API builds interview prompts in English; re-render the known shapes in the UI language (unknown text passes through). */
+export function promptText(lang: Lang, prompt: string): string {
+  for (const [re, key] of PROMPTS) {
+    const m = re.exec(prompt);
+    if (m) return translate(lang, key, { a: m[1], b: m[2] ?? '' });
+  }
+  return prompt;
 }
 
 /** Friendly message for an API error code; unknown codes fall back to a generic message. */

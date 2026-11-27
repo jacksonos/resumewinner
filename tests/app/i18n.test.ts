@@ -1,5 +1,23 @@
 import { describe, it, expect } from 'vitest';
-import { en, es, errorText, translate } from '@/app/_lib/i18n';
+import { en, es, errorText, promptText, translate } from '@/app/_lib/i18n';
+import { buildQuestions } from '@/application/interview';
+import type { Fact } from '@/domain/types';
+
+const fact = (id: string, type: Fact['type'], text: string, status: Fact['status'], start: string, end: string | null): Fact =>
+  ({ id, type, text, source: 's', status, tags: [], period: { start, end } });
+
+describe('interview prompts', () => {
+  it('every prompt the API builds is localized', () => {
+    const facts = [fact('a', 'role', 'Dev at Acme', 'confirmed', '2020-01', null), fact('b', 'role', 'Dev at Nexa', 'unverified', '2021-01', '2022-01')];
+    const qs = buildQuestions(facts, [{ kind: 'overlap', factIds: ['a', 'b'], message: '"Dev at Acme" overlaps "Dev at Nexa"' }]);
+    expect(new Set(qs.map((q) => q.kind))).toEqual(new Set(['confirm', 'metric', 'consistency']));
+    for (const q of qs) {
+      expect(promptText('es', q.prompt)).not.toBe(q.prompt);
+      expect(promptText('es', q.prompt)).toContain('Dev at');
+    }
+    expect(promptText('es', 'free text')).toBe('free text');
+  });
+});
 
 describe('i18n dictionaries', () => {
   it('es and en have exactly the same keys', () => {
