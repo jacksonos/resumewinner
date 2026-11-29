@@ -157,6 +157,22 @@ describe('importMaster demotion needs parseable entries of that kind', () => {
   });
 });
 
+describe('importMaster period normalization', () => {
+  it('year-only periods become YYYY-MM, unreadable ones are dropped without inventing', async () => {
+    const raw = [
+      { type: 'role', text: 'Dev, Orbit Labs', section: 'X', period: { start: '2016', end: '2020' }, tags: [] },
+      { type: 'role', text: 'Analyst, Fibra Co', section: 'X', period: { start: '2021-3', end: null }, tags: [] },
+      { type: 'education', text: 'Graduated', section: 'X', period: { start: 'Aug 2015', end: 'Aug 2015' }, tags: [] },
+    ] as unknown as ExtractedFact[];
+    const d = { store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: raw } }) };
+    await importMaster(d, 'Ana Rivera');
+    const by = (t: string) => d.store.facts.all().find((f) => f.text === t)!;
+    expect(by('Dev, Orbit Labs').period).toEqual({ start: '2016-01', end: '2020-12' });
+    expect(by('Analyst, Fibra Co').period).toEqual({ start: '2021-03', end: null });
+    expect(by('Graduated').period).toBeUndefined();
+  });
+});
+
 describe('importMaster marker cleaning', () => {
   const md = ['# Ana', '## Habilidades', '- AWS S3 (por confirmar)', '## Experiencia', '- TDD en algunos módulos, por confirmar.'].join('\n');
   const raw: ExtractedFact[] = [
