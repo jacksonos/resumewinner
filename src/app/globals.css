@@ -223,6 +223,13 @@ input:focus-visible, textarea:focus-visible { outline-offset: 1px; }
     order: 3; flex: 1 0 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto;
     scrollbar-width: none;
     border-top: 1px solid var(--shell-line);
+    /* Edge shadows only where there is more to scroll: the shell-coloured covers scroll with the content
+       and hide the fixed shadow once that edge is reached. The shell is dark in both themes, so the shadow is light. */
+    background:
+      linear-gradient(to right, var(--shell) 30%, transparent) left center / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--shell) 30%, transparent) right center / 40px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgb(233 237 242 / 0.4), transparent) left center / 16px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgb(233 237 242 / 0.4), transparent) right center / 16px 100% no-repeat scroll;
   }
   .nav-links::-webkit-scrollbar { display: none; }
   .nav-links a { white-space: nowrap; }
