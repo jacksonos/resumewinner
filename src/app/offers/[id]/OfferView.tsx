@@ -117,7 +117,7 @@ export default function OfferView() {
                 <td data-label={t('offer.req.evidence')}>
                   {ev.length ? ev.map((f) => (
                     <div key={f.id} className="evidence">
-                      <span>{f.text}</span> <span className={`chip ${STATUS_TONE[f.status]}`}>{t(`status.${f.status}` as Key)}</span>
+                      <span>{f.text}</span> <span className={`chip ${STATUS_TONE[f.status]}`}>{t(`status.${f.status}` as Key)}</span> <code className="mono-id">{f.id}</code>
                     </div>
                   )) : <span className="muted">—</span>}
                 </td>
