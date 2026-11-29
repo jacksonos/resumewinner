@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:golden": "vitest run tests/golden",
-    "test:golden:synthetic": "vitest run tests/golden/synthetic.golden.test.ts"
+    "test:golden:synthetic": "vitest run tests/golden/synthetic.golden.test.ts",
+    "test:golden:variance": "vitest run tests/golden/extraction-variance.golden.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
