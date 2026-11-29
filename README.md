@@ -8,7 +8,7 @@ Unconfirmed facts never reach a resume, and every generated bullet cites the evi
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-217%20passing-176B47)](#testing)
+[![Tests](https://img.shields.io/badge/tests-221%20passing-176B47)](#testing)
 [![Node](https://img.shields.io/badge/Node-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Data](https://img.shields.io/badge/data-local%20SQLite-003B57?logo=sqlite&logoColor=white)](#data-and-privacy)
 
@@ -221,7 +221,7 @@ SKIP_PDF=1 npm test         # skip the browser-based PDF test
 npm run test:golden         # end-to-end against the real model (needs a key)
 ```
 
-The default suite contains **219 tests in 28 files**. Locally, 217 pass and the two real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
+The default suite contains **223 tests in 29 files**. Locally, 221 pass and the two real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
 
 The golden tests exercise the real stack and assert the invariants that matter:
 
