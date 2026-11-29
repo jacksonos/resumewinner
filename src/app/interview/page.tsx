@@ -5,10 +5,12 @@ import { useFetch } from '../_lib/useFetch';
 import { useT } from '../_lib/LangProvider';
 import { promptText } from '../_lib/i18n';
 import type { Question } from '@/application/interview';
+import type { Fact } from '@/domain/types';
 
 export default function Interview() {
   const { t, err, lang } = useT();
   const { data, setData: setQs } = useFetch<Question[]>('/api/interview');
+  const { data: facts } = useFetch<Fact[]>('/api/facts');
   const qs = Array.isArray(data) ? data : null;
   const [skipped, setSkipped] = useState<string[]>([]);
   const [text, setText] = useState('');
@@ -25,17 +27,18 @@ export default function Interview() {
   };
 
   const head = <div className="page-head"><h1>{t('interview.title')}</h1></div>;
-  if (!qs) return <main id="main" tabIndex={-1} className="page">{head}<p className="muted">{t('common.loading')}</p></main>;
+  if (!qs || !facts) return <main id="main" tabIndex={-1} className="page">{head}<p className="muted">{t('common.loading')}</p></main>;
   if (!q) {
+    const empty = facts.length === 0;
     return (
       <main id="main" tabIndex={-1} className="page">
         {head}
         <section className="card interview center">
-          <h2>{t('interview.done.title')}</h2>
-          <p className="muted">{t('interview.done.text')}</p>
+          <h2>{t(empty ? 'interview.empty.title' : 'interview.done.title')}</h2>
+          <p className="muted">{t(empty ? 'interview.empty.text' : 'interview.done.text')}</p>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <Link href="/offers/new" className="btn primary lg">{t('interview.done.next')}</Link>
-            <Link href="/vault" className="btn lg">{t('interview.done.vault')}</Link>
+            <Link href={empty ? '/vault' : '/offers/new'} className="btn primary lg">{t(empty ? 'interview.empty.next' : 'interview.done.next')}</Link>
+            {!empty && <Link href="/vault" className="btn lg">{t('interview.done.vault')}</Link>}
           </div>
         </section>
       </main>
