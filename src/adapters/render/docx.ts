@@ -24,10 +24,11 @@ function inline(text: string): (TextRun | ExternalHyperlink)[] {
 const bullet = (t: string) => new Paragraph({ numbering: { reference: 'bullets', level: 0 }, spacing: { after: 20 }, children: [new TextRun(t)] });
 
 export async function toDocx(d: ResumeDoc): Promise<Buffer> {
+  // A missing name, headline or contact line is left out (no empty paragraphs).
   const kids: Paragraph[] = [
-    new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: d.name, bold: true, size: 46, color: ACCENT })] }),
-    new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: d.headline, size: 22 })] }),
-    new Paragraph({ spacing: { after: 120 }, children: inline(d.contactLine) }),
+    ...(d.name.trim() ? [new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: d.name, bold: true, size: 46, color: ACCENT })] })] : []),
+    ...(d.headline.trim() ? [new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: d.headline, size: 22 })] })] : []),
+    ...(d.contactLine.trim() ? [new Paragraph({ spacing: { after: 120 }, children: inline(d.contactLine) })] : []),
   ];
   for (const s of d.sections) {
     kids.push(new Paragraph({

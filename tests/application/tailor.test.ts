@@ -39,6 +39,14 @@ describe('tailorResume', () => {
     expect(store.versions.get(v.id)).toEqual(v);
     expect(v.factIds).toContain('a1');
   });
+  it('a profile without a name does not show its headline', async () => {
+    const store = setup();
+    store.profile.set({ name: '', headline: 'Summary text that is not a headline', contactLine: '' });
+    const v = await tailorResume({ llm: bullets([good]), store }, 'o1');
+    expect(v.doc.headline).toBe('');
+    store.profile.set({ name: 'Ana Rivera', headline: 'Dev', contactLine: '' });
+    expect((await tailorResume({ llm: bullets([good]), store }, 'o1')).doc.headline).toBe('Dev');
+  });
   it('datelines are readable in the CV language and role titles carry no dates', async () => {
     const store = setup();
     store.facts.upsertMany([fact('dirty', 'role', 'Orbit Labs, Santiago -- Dec 2024 - Apr 2025 | Analyst', 'confirmed', { period: { start: '2024-12', end: '2025-04' } })]);

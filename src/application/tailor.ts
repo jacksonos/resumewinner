@@ -162,7 +162,8 @@ export async function tailorResume(
     id: randomUUID(),
     offerId,
     createdAt: new Date().toISOString(),
-    doc: { name: profile.name, headline: profile.headline, contactLine: profile.contactLine, sections },
+    // No name means the extractor had no header block: its "headline" is body text (it repeated the summary), so it is not shown.
+    doc: { name: profile.name, headline: profile.name.trim() ? profile.headline : '', contactLine: profile.contactLine, sections },
     factIds: [...used],
     dropped,
   };
