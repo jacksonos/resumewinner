@@ -414,6 +414,24 @@ textarea.input { resize: vertical; line-height: 1.6; }
 .version-info h2 a:hover { text-decoration: underline; text-decoration-color: var(--accent); }
 .version-info p { margin-bottom: var(--space-3); font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.02em; }
 
+/* ---------- Resume health ---------- */
+.health { flex: 1 1 100%; min-width: 0; }
+.health-toggle { display: inline-flex; align-items: center; gap: var(--space-2); }
+.health-toggle .caret { display: inline-block; }
+.health-toggle[aria-expanded="true"] .caret { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) { .health-toggle .caret { transition: transform 0.15s; } }
+.health-body { margin-top: var(--space-3); display: grid; gap: var(--space-4); min-width: 0; }
+.health-rule { border: 1px solid var(--line-soft); border-radius: var(--radius); padding: var(--space-3) var(--space-4); background: var(--surface); min-width: 0; }
+.health-rule h3 { font-size: var(--text-base); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+.health-body ul { list-style: none; margin-top: var(--space-2); display: grid; gap: var(--space-2); }
+.health-body li { overflow-wrap: anywhere; }
+.health-src { margin-top: var(--space-2); overflow-wrap: anywhere; }
+.health-src a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.health-src q { font-style: italic; }
+.health-sev { font-weight: 700; margin-right: var(--space-2); }
+.health-sev.warn { color: var(--warn-fg); }
+.health-sev.info { color: var(--muted); }
+
 /* ---------- Interview ---------- */
 .interview { max-width: 680px; margin: 0 auto; display: grid; gap: var(--space-5); padding: 32px; }
 .interview.center { text-align: center; }
