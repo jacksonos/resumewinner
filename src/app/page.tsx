@@ -28,14 +28,20 @@ export default function Home() {
         <h1>{t('home.title')}</h1>
         <p>{t('home.lead')}</p>
         <div className="callout info"><p><strong>{t('home.rule.label')}</strong> {t('home.rule')}</p></div>
+        {facts && (
+          <p className="hero-state">
+            <span>{t('vault.title')} <b>{facts.length}</b></span>
+            <span>{t('status.unverified')} <b>{unverified}</b></span>
+          </p>
+        )}
       </section>
-      <h2>{t('home.flow')}</h2>
+      <h2 className="steps-head">{t('home.flow')}</h2>
       <ol className="steps">
         {steps.map((s, i) => (
-          <li key={s.href} className="card step">
-            <span className={`step-num${s.done ? ' done' : ''}`} aria-hidden="true">{s.done ? '✓' : i + 1}</span>
+          <li key={s.href} className={`step${i === next ? ' next' : ''}`}>
+            <span className={`step-num${s.done ? ' done' : ''}`} aria-hidden="true">{s.done ? '' : i + 1}</span>
             <div className="step-body">
-              <h3>{t(s.title)}{s.done && <span className="chip ok" style={{ marginLeft: 'var(--space-2)' }}>{t('home.stepDone')}</span>}</h3>
+              <h3>{t(s.title)}{s.done && <span className="chip ok">{t('home.stepDone')}</span>}</h3>
               <p>{t(s.text)}{s.hint ? <> · <strong>{s.hint}</strong></> : null}</p>
             </div>
             <Link href={s.href} className={`btn${i === next ? ' primary' : ''}`}>{t('home.go')}<span className="sr-only"> {t(s.title)}</span></Link>

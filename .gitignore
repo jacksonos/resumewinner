@@ -44,3 +44,7 @@ next-env.d.ts
 # career-vault data
 /data/
 .env.local
+
+# local tool state
+.gemini/
+.impeccable/
