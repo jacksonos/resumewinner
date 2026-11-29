@@ -61,4 +61,19 @@ const bulletActionVerb: Rule = {
   },
 };
 
-export const RULES: Rule[] = [entryComplete, bulletActionVerb];
+/** Project decision, NOT from the source: below this share of bullets with a digit we emit an info. */
+export const MIN_QUANTIFIED_RATIO = 0.3;
+const quantifiedBullets: Rule = {
+  id: 'quantified-bullets',
+  kind: 'sourced',
+  source: harvard('quantify and qualify'),
+  run(doc) {
+    const bullets = workSections(doc).flatMap((s) => s.entries.flatMap((e) => e.bullets));
+    const withNumbers = bullets.filter((b) => /\d/.test(b)).length;
+    const ratio = bullets.length ? withNumbers / bullets.length : 1;
+    if (!bullets.length || ratio >= MIN_QUANTIFIED_RATIO) return [];
+    return [finding('quantified-bullets', { section: '*' }, { ratio: Math.round(ratio * 100) / 100, total: bullets.length, withNumbers }, 'info')];
+  },
+};
+
+export const RULES: Rule[] = [entryComplete, bulletActionVerb, quantifiedBullets];

@@ -38,6 +38,16 @@ describe('R1 entry-complete', () => {
   });
 });
 
+describe('R4 quantified-bullets', () => {
+  it('green: 1 of 3 has a digit (0.33)', () =>
+    expect(ids(doc([entry({ bullets: ['Reduje costes 20%', 'Diseñé X', 'Mejoré Y'] })]), 'quantified-bullets')).toEqual([]));
+  it('red: ratio below threshold, one info finding', () => {
+    const f = ids(doc([entry({ bullets: ['Diseñé X', 'Mejoré Y', 'Lideré Z', 'Reduje costes 20%'] }), entry({ bullets: ['Escribí docs', 'Armé CI', 'Migré BD'] })]), 'quantified-bullets');
+    expect(f).toEqual([{ ruleId: 'quantified-bullets', severity: 'info', ref: { section: '*' }, params: { ratio: 0.14, total: 7, withNumbers: 1 } }]);
+  });
+  it('no bullets, no finding', () => expect(ids(doc([entry({ bullets: [] })]), 'quantified-bullets')).toEqual([]));
+});
+
 describe('R2 bullet-action-verb', () => {
   it('green', () => expect(ids(doc([entry({ bullets: ['Diseñé una API', 'Led a team of 4'] })]), 'bullet-action-verb')).toEqual([]));
   it('red: weak openings, accents and bullet markers ignored', () => {
