@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { cleanMarkers, normalize } from '../domain/masterMarkers';
 import { verifyBullet } from '../domain/verify';
-import type { Bullet, Fact, Period } from '../domain/types';
+import { cleanRoleTitle, formatDateline } from '../domain/dateline';
+import type { Bullet, Fact } from '../domain/types';
 import type { Entry, ResumeDoc } from '../domain/resumeDoc';
 import type { LlmPort, ResumeVersion, Store } from './ports';
 
 const HEADINGS = {
-  es: { summary: 'Resumen', experience: 'Experiencia', project: 'Proyectos', education: 'Educación', certification: 'Certificaciones', skill: 'Habilidades', present: 'Actual' },
-  en: { summary: 'Summary', experience: 'Experience', project: 'Projects', education: 'Education', certification: 'Certifications', skill: 'Skills', present: 'Present' },
+  es: { summary: 'Resumen', experience: 'Experiencia', project: 'Proyectos', education: 'Educación', certification: 'Certificaciones', skill: 'Habilidades' },
+  en: { summary: 'Summary', experience: 'Experience', project: 'Projects', education: 'Education', certification: 'Certifications', skill: 'Skills' },
 };
 
 const jaccard = (a: string, b: string) => {
@@ -57,7 +58,6 @@ function dedupeList(items: string[]): string[] {
     n.findIndex((x) => x === n[i]) === i && !n.some((y) => y.length > n[i].length && ` ${y} `.includes(` ${n[i]} `)));
 }
 
-const dateline = (p: Period | undefined, present: string) => (p ? `${p.start} – ${p.end ?? present}` : undefined);
 
 export interface TailorProgress { phase: 'selecting' | 'writing' | 'verifying' | 'assembling'; done: number; total: number }
 
@@ -72,7 +72,8 @@ export async function tailorResume(
   const profile = store.profile.get();
   if (!profile) throw new Error('NO_PROFILE');
   const { offer, fit } = saved;
-  const h = HEADINGS[offer.language.toLowerCase().startsWith('en') ? 'en' : 'es'];
+  const lang = offer.language.toLowerCase().startsWith('en') ? 'en' : 'es';
+  const h = HEADINGS[lang];
 
   let done = 0, total = 0;
   const emit = (phase: TailorProgress['phase']) => onProgress?.({ phase, done, total });
@@ -134,8 +135,8 @@ export async function tailorResume(
       .filter((f) => f.type === type)
       .sort((a, b) => (b.period?.start ?? '').localeCompare(a.period?.start ?? ''))
       .map((f) => ({
-        title: cleanMarkers(f.text),
-        dateline: dateline(f.period, h.present),
+        title: cleanRoleTitle(cleanMarkers(f.text)),
+        dateline: f.period ? formatDateline(f.period, lang) : undefined,
         bullets: good
           .filter((b) => b.section === section && (b.parentId ?? byId.get(b.factIds[0])?.parentId) === f.id)
           .map((b) => b.text),

@@ -39,6 +39,19 @@ describe('tailorResume', () => {
     expect(store.versions.get(v.id)).toEqual(v);
     expect(v.factIds).toContain('a1');
   });
+  it('datelines are readable in the CV language and role titles carry no dates', async () => {
+    const store = setup();
+    store.facts.upsertMany([fact('dirty', 'role', 'Orbit Labs, Santiago -- Dec 2024 - Apr 2025 | Analyst', 'confirmed', { period: { start: '2024-12', end: '2025-04' } })]);
+    const es = await tailorResume({ llm: bullets([good]), store }, 'o1');
+    const entries = es.doc.sections.find((s) => s.heading === 'Experiencia')!.entries!;
+    expect(entries.map((e) => e.dateline)).toEqual(['jul. 2026 – actualidad', 'dic. 2024 – abr. 2025', 'dic. 2021 – dic. 2022']);
+    expect(entries.map((e) => e.title)).toContain('Orbit Labs, Santiago — Analyst');
+    const saved = store.offers.get('o1')!;
+    store.offers.save({ ...saved.offer, language: 'en' }, saved.fit);
+    const en = await tailorResume({ llm: bullets([good]), store }, 'o1');
+    expect(en.doc.sections.find((s) => s.heading === 'Experience')!.entries!.map((e) => e.dateline)).toEqual(['Jul 2026 – Present', 'Dec 2024 – Apr 2025', 'Dec 2021 – Dec 2022']);
+    expect(store.facts.get('dirty')!.text).toContain('Dec 2024'); // the stored fact is untouched
+  });
   it('drops a bullet citing an unverified fact after one retry with feedback', async () => {
     const store = setup();
     const bad: Bullet = { section: 'experience', parentId: 'new', text: 'Led Secret Rewrite', factIds: ['a2'] };
