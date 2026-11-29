@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { configuredProviders, createLlmFromEnv, extractionSalt, resolveLlmConfig, resolveTemperature, selectProvider } from '@/adapters/llm/providers';
+import { configuredProviders, createLlmFromEnv, extractionSalt, resolveLlmConfig, resolveMaxRetries, resolveTemperature, selectProvider } from '@/adapters/llm/providers';
 import { PROMPT_VERSION } from '@/adapters/llm/prompts';
 import { createAnthropicLlm } from '@/adapters/anthropicLlm';
 
@@ -53,6 +53,30 @@ describe('resolveTemperature', () => {
   });
   it('rejects anything else', () => {
     for (const t of ['abc', '-1', '2.1', 'NaN']) expect(() => resolveTemperature({ LLM_TEMPERATURE: t }), t).toThrow('LLM_TEMPERATURE_INVALID');
+  });
+});
+
+describe('LLM_MAX_RETRIES', () => {
+  it('defaults to 3 and accepts whole numbers 0 to 10', () => {
+    expect(resolveMaxRetries({})).toBe(3);
+    expect(resolveMaxRetries({ LLM_MAX_RETRIES: '' })).toBe(3);
+    expect(resolveMaxRetries({ LLM_MAX_RETRIES: '0' })).toBe(0);
+    expect(resolveMaxRetries({ LLM_MAX_RETRIES: '10' })).toBe(10);
+  });
+  it('rejects anything else with LLM_RETRIES_INVALID, lazily', async () => {
+    for (const v of ['-1', '11', '2.5', 'many']) expect(() => resolveMaxRetries({ LLM_MAX_RETRIES: v }), v).toThrow('LLM_RETRIES_INVALID');
+    const llm = createLlmFromEnv({ OPENROUTER_API_KEY: 'k', LLM_MAX_RETRIES: 'many' });
+    await expect(llm.extractOffer('x')).rejects.toThrow('LLM_RETRIES_INVALID');
+  });
+  it('reaches the adapter: 0 means one call, 2 means three', async () => {
+    const calls = async (retries: string) => {
+      const f = vi.fn(async () => new Response('no', { status: 429 }));
+      const llm = createLlmFromEnv({ OPENROUTER_API_KEY: 'k', LLM_MAX_RETRIES: retries }, { fetch: f as unknown as typeof fetch, sleep: async () => {} });
+      await expect(llm.extractOffer('x')).rejects.toThrow('LLM_UPSTREAM_ERROR: 429');
+      return f.mock.calls.length;
+    };
+    expect(await calls('0')).toBe(1);
+    expect(await calls('2')).toBe(3);
   });
 });
 

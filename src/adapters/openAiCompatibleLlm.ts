@@ -4,7 +4,9 @@ import { mappingFacts, prompts } from './llm/prompts';
 import { bulletsSchema, entailsSchema, mappingsSchema, masterSchema, offerSchema } from './llm/schemas';
 
 const RETRYABLE = new Set([429, 502, 503]);
-const MAX_ATTEMPTS = 3;
+const DEFAULT_MAX_RETRIES = 3;
+const MAX_BACKOFF_MS = 60_000; // exponential backoff cap per attempt
+const MAX_RETRY_AFTER_MS = 300_000; // a server-provided Retry-After is honoured, up to a sanity cap
 
 export interface OpenAiCompatibleOptions {
   baseUrl: string;
@@ -19,6 +21,8 @@ export interface OpenAiCompatibleOptions {
   /** Provider preset name; 'openrouter' also gets its `reasoning` object. */
   providerName: string;
   requireKey?: boolean;
+  /** Retries after the first attempt (LLM_MAX_RETRIES); 0 = never retry. */
+  maxRetries?: number;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -31,6 +35,7 @@ export function createOpenAiCompatibleLlm(opts: OpenAiCompatibleOptions): LlmPor
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const { extract, reason } = opts.models;
   const requireKey = opts.requireKey ?? true;
+  const maxRetries = opts.maxRetries ?? DEFAULT_MAX_RETRIES;
 
   async function call<S extends z.ZodType>(method: string, model: string, system: string, user: unknown, schema: S): Promise<z.infer<S>> {
     if (requireKey && !opts.apiKey) throw new Error('LLM_NOT_CONFIGURED');
@@ -70,8 +75,8 @@ export function createOpenAiCompatibleLlm(opts: OpenAiCompatibleOptions): LlmPor
         if (err instanceof Error && err.message.startsWith('LLM_UPSTREAM_ERROR')) throw err;
         failure = 'network'; // never forward the cause: it could echo request details
       }
-      if (attempt >= MAX_ATTEMPTS) throw new Error(`LLM_UPSTREAM_ERROR: ${failure}`);
-      await sleep(Math.min(retryAfter ?? 1000 * 2 ** (attempt - 1), 30_000));
+      if (attempt > maxRetries) throw new Error(`LLM_UPSTREAM_ERROR: ${failure}`);
+      await sleep(retryAfter !== undefined ? Math.min(retryAfter, MAX_RETRY_AFTER_MS) : Math.min(1000 * 2 ** (attempt - 1), MAX_BACKOFF_MS));
     }
     const bad = () => new Error(`LLM_BAD_OUTPUT: ${method}`);
     const body: unknown = await res.json().catch(() => null);

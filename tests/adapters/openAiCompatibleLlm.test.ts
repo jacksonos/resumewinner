@@ -167,7 +167,8 @@ describe('createOpenAiCompatibleLlm', () => {
       });
       return { fetch: f as unknown as typeof fetch, calls: f };
     }
-    const mk = (fetch: typeof globalThis.fetch, sleep: (ms: number) => Promise<void>) => mkLlm({ apiKey: KEY, fetch, sleep });
+    const mk = (fetch: typeof globalThis.fetch, sleep: (ms: number) => Promise<void>, maxRetries?: number) =>
+      mkLlm({ apiKey: KEY, fetch, sleep, ...(maxRetries === undefined ? {} : { maxRetries }) });
 
     it('429 then 200 succeeds after sleeping 1000ms', async () => {
       const s = seq(status(429), ok);
@@ -186,26 +187,45 @@ describe('createOpenAiCompatibleLlm', () => {
       expect(await mk(t.fetch, vi.fn(async () => {})).extractOffer('r')).toEqual(offer);
     });
 
-    it('three 429 -> LLM_UPSTREAM_ERROR: 429 with no key or body', async () => {
+    it('a persistent 429 exhausts the default 3 retries (4 calls) -> LLM_UPSTREAM_ERROR: 429 with no key or body', async () => {
       const s = seq(status(429));
       const err = (await mk(s.fetch, async () => {}).extractOffer('r').catch((e: Error) => e)) as Error;
       expect(err.message).toBe('LLM_UPSTREAM_ERROR: 429');
       expect(err.message).not.toContain(KEY);
       expect(err.message).not.toContain('body-secret');
-      expect(s.calls).toHaveBeenCalledTimes(3);
+      expect(s.calls).toHaveBeenCalledTimes(4);
     });
 
-    it('persistent network errors -> LLM_UPSTREAM_ERROR: network after 3 attempts', async () => {
+    it('persistent network errors -> LLM_UPSTREAM_ERROR: network after the retries', async () => {
       const s = seq(() => new Error(`fail ${KEY}`));
       await expect(mk(s.fetch, async () => {}).extractOffer('r')).rejects.toThrow(/^LLM_UPSTREAM_ERROR: network$/);
-      expect(s.calls).toHaveBeenCalledTimes(3);
+      expect(s.calls).toHaveBeenCalledTimes(4);
     });
 
-    it('honours a numeric Retry-After and caps it at 30s', async () => {
+    it('maxRetries 0 never retries; maxRetries 1 retries once', async () => {
+      const a = seq(status(429), ok);
+      const sleep = vi.fn(async () => {});
+      await expect(mk(a.fetch, sleep, 0).extractOffer('r')).rejects.toThrow('LLM_UPSTREAM_ERROR: 429');
+      expect(a.calls).toHaveBeenCalledTimes(1);
+      expect(sleep).not.toHaveBeenCalled();
+      const b = seq(status(429), status(429), ok);
+      await expect(mk(b.fetch, sleep, 1).extractOffer('r')).rejects.toThrow('LLM_UPSTREAM_ERROR: 429');
+      expect(b.calls).toHaveBeenCalledTimes(2);
+    });
+
+    it('more retries let a rate-limited call recover; backoff doubles and is capped at 60s', async () => {
+      const s = seq(...Array.from({ length: 8 }, () => status(429)), ok);
+      const sleep = vi.fn(async () => {});
+      expect(await mk(s.fetch, sleep, 10).extractOffer('r')).toEqual(offer);
+      expect(sleep.mock.calls.map((c) => (c as unknown as [number])[0])).toEqual([1000, 2000, 4000, 8000, 16000, 32000, 60000, 60000]);
+    });
+
+    it('always honours Retry-After (also beyond 30s), up to a 5 minute sanity cap', async () => {
       const sleep = vi.fn(async () => {});
       await mk(seq(status(429, { 'Retry-After': '5' }), ok).fetch, sleep).extractOffer('r');
-      await mk(seq(status(429, { 'Retry-After': '999' }), ok).fetch, sleep).extractOffer('r');
-      expect(sleep.mock.calls).toEqual([[5000], [30000]]);
+      await mk(seq(status(429, { 'Retry-After': '45' }), ok).fetch, sleep).extractOffer('r');
+      await mk(seq(status(429, { 'Retry-After': '99999' }), ok).fetch, sleep).extractOffer('r');
+      expect(sleep.mock.calls).toEqual([[5000], [45000], [300000]]);
     });
 
     it('401 and 500 are not retried', async () => {

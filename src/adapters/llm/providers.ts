@@ -38,6 +38,15 @@ export function resolveTemperature(env: Env): number {
   return t;
 }
 
+/** LLM_MAX_RETRIES: an integer from 0 to 10, default 3. Applies to the OpenAI-compatible adapter. */
+export function resolveMaxRetries(env: Env): number {
+  const raw = val(env, 'LLM_MAX_RETRIES');
+  if (raw === undefined) return 3;
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || n > 10) throw new Error('LLM_RETRIES_INVALID');
+  return n;
+}
+
 /** Providers whose key (or, for custom, base URL) is set. */
 export const configuredProviders = (env: Env): ProviderName[] =>
   PROVIDER_NAMES.filter((n) => (n === 'anthropic' ? val(env, 'ANTHROPIC_API_KEY') : val(env, n === 'custom' ? 'LLM_BASE_URL' : OPENAI_FAMILY[n].keyVar)));
@@ -65,6 +74,7 @@ export type LlmConfig =
 export function resolveLlmConfig(env: Env): LlmConfig {
   const provider = selectProvider(env);
   const temperature = resolveTemperature(env);
+  const maxRetries = resolveMaxRetries(env);
   if (provider === 'anthropic') {
     return { provider, apiKey: val(env, 'ANTHROPIC_API_KEY') ?? '', temperature: Math.min(temperature, 1), extractModel: ANTHROPIC_MODELS.extract }; // Anthropic caps at 1
   }
@@ -82,7 +92,7 @@ export function resolveLlmConfig(env: Env): LlmConfig {
   return {
     provider,
     options: {
-      baseUrl, apiKey, models: { extract: extract ?? '', reason: reason ?? '' }, temperature,
+      baseUrl, apiKey, models: { extract: extract ?? '', reason: reason ?? '' }, temperature, maxRetries,
       structured: s === 'json_schema' ? 'json_schema' : 'tools',
       ...(e === 'low' || e === 'medium' || e === 'high' ? { reasoningEffort: e } : {}),
       providerName: provider,
