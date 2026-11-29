@@ -15,13 +15,18 @@ export function selectProvider(env: Record<string, string | undefined>): 'openro
   return env.OPENROUTER_API_KEY ? 'openrouter' : 'anthropic';
 }
 
+/** `CAREER_VAULT_DB` (a file path or `:memory:`), default `data/vault.db`; blank counts as unset. */
+export function resolveDbPath(env: Record<string, string | undefined>): string {
+  return env.CAREER_VAULT_DB?.trim() || 'data/vault.db';
+}
+
 export interface Deps { store: Store; llm: LlmPort; exportsDir: string }
 
 let deps: Deps | undefined;
 
 export function getDeps(): Deps {
   if (!deps) {
-    const store = openStore('data/vault.db');
+    const store = openStore(resolveDbPath(process.env));
     const inner = selectProvider(process.env) === 'openrouter' ? createOpenRouterLlm({}) : createAnthropicLlm({});
     deps = { store, llm: cachedLlm(inner, store.cache), exportsDir: 'data/exports' };
   }

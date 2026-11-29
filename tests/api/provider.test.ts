@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { selectProvider } from '@/composition';
+import { resolveDbPath, selectProvider } from '@/composition';
+
+describe('resolveDbPath', () => {
+  it('defaults to data/vault.db, also when blank', () => {
+    expect(resolveDbPath({})).toBe('data/vault.db');
+    expect(resolveDbPath({ CAREER_VAULT_DB: '  ' })).toBe('data/vault.db');
+  });
+  it('uses the variable, including :memory:', () => {
+    expect(resolveDbPath({ CAREER_VAULT_DB: '/tmp/x.db' })).toBe('/tmp/x.db');
+    expect(resolveDbPath({ CAREER_VAULT_DB: ':memory:' })).toBe(':memory:');
+  });
+});
 
 describe('selectProvider', () => {
   it('defaults to anthropic', () => expect(selectProvider({})).toBe('anthropic'));

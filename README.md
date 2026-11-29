@@ -144,6 +144,7 @@ Pick one provider. With only `OPENROUTER_API_KEY` set, OpenRouter is used automa
 | `OPENROUTER_MODEL_REASON` | `anthropic/claude-sonnet-4.5` | Model for mapping, bullets and entailment |
 | `OPENROUTER_STRUCTURED` | `tools` | Structured output via forced tool call (`tools`) or `response_format` (`json_schema`) |
 | `OPENROUTER_REASONING_EFFORT` | model default | `low`, `medium` or `high` |
+| `CAREER_VAULT_DB` | `data/vault.db` | SQLite file path; `:memory:` keeps nothing on disk. Exports still go to `data/exports` |
 
 Model slugs change over time; verify them on [openrouter.ai/models](https://openrouter.ai/models). Some free models do not list `response_format` among their supported parameters — use the default `OPENROUTER_STRUCTURED=tools` with those.
 
