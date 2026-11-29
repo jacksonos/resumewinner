@@ -8,7 +8,7 @@ Unconfirmed facts never reach a resume, and every generated bullet cites the evi
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-271%20passing-176B47)](#testing)
+[![Tests](https://img.shields.io/badge/tests-276%20passing-176B47)](#testing)
 [![Node](https://img.shields.io/badge/Node-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Data](https://img.shields.io/badge/data-local%20SQLite-003B57?logo=sqlite&logoColor=white)](#data-and-privacy)
 
@@ -124,6 +124,7 @@ Common variables:
 | `LLM_TEMPERATURE` | `0` | A number from 0 to 2 (Anthropic caps it at 1). Invalid values give `503 LLM_TEMPERATURE_INVALID` |
 | `LLM_STRUCTURED` | `tools` | Structured output via forced tool call (`tools`) or `response_format` (`json_schema`). `OPENROUTER_STRUCTURED` still works as an alias |
 | `LLM_REASONING_EFFORT` | not sent | `low`, `medium` or `high`, sent only when set because not every model accepts it. `OPENROUTER_REASONING_EFFORT` still works as an alias |
+| `LLM_MAX_RETRIES` | `3` | Retries after the first attempt for `429`, `502`, `503` and network errors, a whole number from 0 to 10 (0 = never retry; invalid gives `503 LLM_RETRIES_INVALID`). Backoff doubles from 1 s up to 60 s per attempt, and a `Retry-After` header is always honoured (sanity cap 5 min). Applies to the OpenAI-compatible adapter; Anthropic uses its SDK's own retries |
 
 Model ids change often. For Groq and OpenAI we ship no default because we cannot keep one verified: if the key is set and a model variable is missing, the API answers `503 LLM_MODEL_MISSING` naming the variable. Check the current ids in [Groq's model list](https://console.groq.com/docs/models), [OpenAI's](https://platform.openai.com/docs/models) or [openrouter.ai/models](https://openrouter.ai/models).
 
@@ -136,6 +137,8 @@ GROQ_MODEL_EXTRACT=   # verify the id in Groq's model list
 GROQ_MODEL_REASON=    # verify the id in Groq's model list
 LLM_TEMPERATURE=0
 ```
+
+*Observation, November 2026 (a one-off, not a guarantee):* on Groq's free plan we saw a limit of 8000 tokens per minute. With `qwen/qwen3.8-27b` the output of one extraction exceeded the per-minute output limit, while `openai/gpt-oss-120b` worked (about 9 s per extraction). To run the variance meter there, use `GOLDEN_VARIANCE_PAUSE_MS=30000` and `LLM_MAX_RETRIES=6`. Plans and limits change; check your own.
 
 The default `tools` mode forces a tool call without `response_format`, which is what Groq supports (its documentation does not allow combining tools with Structured Outputs in one request), so leave `LLM_STRUCTURED` unset for Groq. Some free OpenRouter models do not list `response_format` either; `tools` suits those too.
 
@@ -213,7 +216,7 @@ npm run test:golden         # end-to-end against the real model (needs a key)
 npm run test:golden:variance # opt-in: how much does extraction vary between identical runs
 ```
 
-The default suite contains **274 tests in 32 files**. Locally, 271 pass and the three real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
+The default suite contains **279 tests in 32 files**. Locally, 276 pass and the three real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
 
 The golden tests exercise the real stack and assert the invariants that matter:
 
@@ -228,7 +231,7 @@ The golden tests exercise the real stack and assert the invariants that matter:
 | `npm run test:golden` | Synthetic run plus the opt-in real-CV test | Key, `GOLDEN_REAL_CV=1`, `GOLDEN_REAL_CV_PATH` |
 | `npm run test:golden:variance` | Only the fictional candidate fixture | Provider configured |
 
-The variance meter imports the synthetic fixture `GOLDEN_VARIANCE_RUNS` times (default 5) with no cache and a fresh in-memory vault each time, then prints per-run counts by type, min, max, spread and median, and whether the set of fact texts is identical across runs (mean Jaccard). It asserts no threshold; `GOLDEN_REPORT_PATH` dumps the numbers as JSON. It is skipped unless it is run through that npm script or `GOLDEN_VARIANCE=1` is set, and it never sends personal data.
+The variance meter imports the synthetic fixture `GOLDEN_VARIANCE_RUNS` times (default 5) with no cache and a fresh in-memory vault each time, then prints per-run counts by type, min, max, spread and median, and whether the set of fact texts is identical across runs (mean Jaccard). It asserts no threshold; `GOLDEN_REPORT_PATH` dumps the numbers as JSON. `GOLDEN_VARIANCE_PAUSE_MS` (default 0) waits between runs for rate-limited plans. A run that fails is recorded with its `LLM_*` code only and the meter carries on; statistics use the successful runs, the table and JSON are rewritten after every run (so a failure never loses progress), and the test fails only when no run succeeded. It is skipped unless it is run through that npm script or `GOLDEN_VARIANCE=1` is set, and it never sends personal data.
 
 Set `GOLDEN_REPORT_PATH` to dump a JSON report plus the generated resumes. Real-model runs take roughly 5–13 minutes, and free tiers may return `429`; retries with backoff are built in. The synthetic golden can be pointed at a free model via the two model variables above.
 
