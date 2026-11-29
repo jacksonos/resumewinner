@@ -1,7 +1,8 @@
 import type { ResumeDoc } from '../../domain/resumeDoc';
 
 export function toMarkdown(d: ResumeDoc): string {
-  const out = [`# ${d.name}`, d.headline, d.contactLine];
+  // A missing name, headline or contact line is left out entirely (no empty "# " heading, no blank lines).
+  const out = [d.name.trim() ? `# ${d.name}` : '', d.headline, d.contactLine].filter((l) => l.trim());
   for (const s of d.sections) {
     out.push(`## ${s.heading}`);
     if (s.paragraph) out.push(s.paragraph);

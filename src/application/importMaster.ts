@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
+import { normalizePeriod } from '../domain/period';
 import { statusFromSource } from '../domain/statusRules';
 import { cleanMarkers, overlapsFlagged, parseMasterMarkers } from '../domain/masterMarkers';
-import { parentEntryOf, parseMasterStructure } from '../domain/masterStructure';
+import { isEducationLike, isUnderEducationHeading, parentEntryOf, parseMasterStructure } from '../domain/masterStructure';
 import type { Fact, FactStatus, FactType } from '../domain/types';
-import type { LlmPort, Store } from './ports';
+import type { ExtractedFact, LlmPort, Store } from './ports';
 
 export const factId = (type: FactType, text: string): string =>
   createHash('sha1').update(`${type}|${text.trim().toLowerCase().replace(/\s+/g, ' ')}`).digest('hex').slice(0, 12);
@@ -11,14 +12,20 @@ export const factId = (type: FactType, text: string): string =>
 export async function importMaster(
   deps: { llm: LlmPort; store: Store }, markdown: string,
 ): Promise<{ added: number; kept: number }> {
-  const { profile, facts: extracted } = await deps.llm.extractMaster(markdown);
+  const { profile, facts: raw } = await deps.llm.extractMaster(markdown);
+  // The model does not always honour 'YYYY-MM' (e.g. year-only): normalize, and drop what cannot be read.
+  const extracted: ExtractedFact[] = raw.map(({ period, ...e }) => { const p = normalizePeriod(period); return p ? { ...e, period: p } : e; });
   deps.store.profile.set(profile);
   // Roles/projects must not depend on LLM fidelity either: the type survives only if the text names a real heading/entry; else demote.
   // Per kind, and only when the markdown has parseable entries of that kind (unrecognized headings: trust the model).
   const { entries } = parseMasterStructure(markdown);
   const facts = extracted.map((e) =>
+    // Any path: a role that sits under an education heading of the markdown is education (demotion only).
+    e.type === 'role' && isUnderEducationHeading(markdown, e.text) ? { ...e, type: 'education' as FactType } :
     (e.type === 'role' || e.type === 'project') && entries.some((s) => s.kind === e.type) && !entries.some((s) => s.kind === e.type && overlapsFlagged(e.text, s.title))
-      ? { ...e, type: 'achievement' as FactType } : e);
+      ? { ...e, type: 'achievement' as FactType }
+      // Fallback path (no parseable role headings, model types kept): a "role" that reads as a degree is education.
+      : e.type === 'role' && !entries.some((s) => s.kind === 'role') && isEducationLike(e.text) ? { ...e, type: 'education' as FactType } : e);
   const isParent = (t: FactType) => t === 'role' || t === 'project';
   const roleIds = new Map(facts.filter((f) => isParent(f.type)).map((f) => [f.text, factId(f.type, cleanMarkers(f.text))]));
   const parentOf = (text: string): string | undefined => {

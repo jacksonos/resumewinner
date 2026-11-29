@@ -85,6 +85,25 @@ describe('toDocx', () => {
   });
 });
 
+describe('a profile without name, headline or contact', () => {
+  const bare: ResumeDoc = { ...doc, name: '', headline: '', contactLine: '' };
+  it('markdown has no empty H1 and starts at the first section', () => {
+    const m = toMarkdown(bare);
+    expect(m.startsWith('## Summary')).toBe(true);
+    expect(m).not.toMatch(/^# /m);
+  });
+  it('html has no empty h1, headline or contact block', () => {
+    const h = toHtml(bare);
+    expect(h).not.toMatch(/<h1|class="headline"|class="contact"/);
+    expect(toHtml(doc)).toContain('<h1>Ana Rivera</h1>');
+  });
+  it('docx has no empty leading paragraphs and still opens', async () => {
+    const xml = strFromU8(unzipSync(new Uint8Array(await toDocx(bare)))['word/document.xml']);
+    expect(xml).not.toContain('Ana Rivera');
+    expect(xml).toMatch(/<w:body><w:p>(?:(?!<\/w:p>)[\s\S])*SUMMARY/);
+  });
+});
+
 describe.skipIf(process.env.SKIP_PDF)('toPdf', () => {
   it('produces a one-page PDF', async () => {
     const pdf = await toPdf(toHtml(doc));

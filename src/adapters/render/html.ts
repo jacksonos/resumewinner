@@ -33,5 +33,6 @@ export function toHtml(d: ResumeDoc): string {
     return parts.join('');
   }).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.name)}</title><style>${CSS}</style></head><body>` +
-    `<h1>${esc(d.name)}</h1><div class="headline">${esc(d.headline)}</div><div class="contact">${linkify(d.contactLine)}</div>${body}</body></html>`;
+    (d.name.trim() ? `<h1>${esc(d.name)}</h1>` : '') + (d.headline.trim() ? `<div class="headline">${esc(d.headline)}</div>` : '') +
+    (d.contactLine.trim() ? `<div class="contact">${linkify(d.contactLine)}</div>` : '') + `${body}</body></html>`;
 }
