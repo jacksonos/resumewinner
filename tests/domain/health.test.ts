@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest';
+import { checkHealth, RULES } from '@/domain/health/check';
+import type { Entry, ResumeDoc } from '@/domain/resumeDoc';
+
+const NOW = new Date('2026-11-15T00:00:00Z');
+const entry = (over: Partial<Entry> = {}): Entry => ({
+  title: 'Desarrolladora', org: 'Acme', dateline: 'jul. 2025 – actualidad', bullets: ['Reduje el tiempo de carga un 30%'], ...over,
+});
+const doc = (entries: Entry[], over: Partial<ResumeDoc> = {}): ResumeDoc => ({
+  name: 'Ana Rivera', headline: 'Dev', contactLine: 'ana.rivera@example.com | +34 600 123 456',
+  sections: [{ heading: 'Experiencia', entries }], ...over,
+});
+const ids = (d: ResumeDoc, ruleId: string) => checkHealth(d, NOW).findings.filter((f) => f.ruleId === ruleId);
+
+describe('report shape', () => {
+  it('is deterministic', () => {
+    const d = doc([entry({ org: '' })]);
+    expect(checkHealth(d, NOW)).toEqual(checkHealth(d, NOW));
+  });
+  it('declares spelling as not checked', () => {
+    expect(checkHealth(doc([entry()]), NOW).notChecked).toContainEqual({ ruleId: 'spelling-grammar', reason: 'needs-dictionary-or-llm' });
+  });
+  it('lists every rule with its source kind', () => {
+    expect(checkHealth(doc([entry()]), NOW).rulesChecked).toEqual(RULES.map((r) => r.id));
+    for (const r of RULES) expect(r.kind === 'convention' ? r.source === null : !!r.source).toBe(true);
+  });
+  it('sections without entries produce nothing', () => {
+    const d = doc([], { sections: [{ heading: 'Experiencia', entries: [] }, { heading: 'Habilidades', list: ['TS'] }] });
+    expect(ids(d, 'entry-complete')).toEqual([]);
+  });
+});
+
+describe('R1 entry-complete', () => {
+  it('green', () => expect(ids(doc([entry()]), 'entry-complete')).toEqual([]));
+  it('red: one finding per missing field', () => {
+    const f = ids(doc([entry(), entry({ org: ' ', dateline: undefined })]), 'entry-complete');
+    expect(f.map((x) => [x.ref.entry, x.params.field])).toEqual([[1, 'org'], [1, 'dateline']]);
+  });
+});
