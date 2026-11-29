@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Career Vault",
-  description: "Bóveda de CV local que nunca afirma hechos sin confirmar",
+  description: "Bóveda local de tu trayectoria profesional para generar un CV a medida de cada oferta",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,6 +1,6 @@
 # Career Vault
 
-A local app that keeps a vault of your career facts and uses it to tailor a resume to each job offer, without inventing anything.
+A local app that keeps your whole career history as a vault of facts and uses it to tailor a resume to each job offer, without inventing anything.
 
 ## Honesty rule
 
