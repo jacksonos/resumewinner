@@ -1,4 +1,7 @@
 import type { Fact } from '../../domain/types';
+/** Bump when the extraction prompt changes: it is part of the master-extraction cache key. */
+export const PROMPT_VERSION = 1;
+
 const GROUNDED = 'Use only the provided facts; never add numbers, technologies, years or claims that are not in them.';
 
 export const prompts = {

@@ -10,7 +10,7 @@ const mapKey = (reqs: unknown, facts: Fact[]) =>
   key('mapRequirements', [reqs, facts.map((f) => ({ id: f.id, type: f.type, text: f.text })).sort((a, b) => a.id.localeCompare(b.id))]);
 
 /** Caches extractOffer and mapRequirements; every other method passes through. */
-export function cachedLlm(inner: LlmPort, cache: CacheRepo): LlmPort {
+export function cachedLlm(inner: LlmPort, cache: CacheRepo, _opts: { salt?: string } = {}): LlmPort {
   const memo = <A extends unknown[], R>(keyOf: (...a: A) => string, fn: (...a: A) => Promise<R>) =>
     async (...args: A): Promise<R> => {
       const k = keyOf(...args);

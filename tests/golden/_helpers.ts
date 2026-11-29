@@ -1,12 +1,10 @@
-import { createAnthropicLlm } from '@/adapters/anthropicLlm';
-import { cachedLlm } from '@/adapters/cachedLlm';
-import { createOpenRouterLlm } from '@/adapters/openRouterLlm';
-import { selectProvider } from '@/composition';
+import { configuredProviders, createLlmFromEnv } from '@/adapters/llm/providers';
 import type { Store } from '@/application/ports';
 
-export const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.OPENROUTER_API_KEY);
+/** Any provider configured (key, or LLM_BASE_URL for a custom/local one). */
+export const hasKey = configuredProviders(process.env).length > 0;
 
+/** The same wiring the app uses (composition.ts), with the response cache. */
 export function realDeps(store: Store) {
-  const inner = selectProvider(process.env) === 'openrouter' ? createOpenRouterLlm({}) : createAnthropicLlm({});
-  return { store, llm: cachedLlm(inner, store.cache) };
+  return { store, llm: createLlmFromEnv(process.env, { cache: store.cache }) };
 }
