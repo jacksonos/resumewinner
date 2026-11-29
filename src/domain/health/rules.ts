@@ -2,7 +2,7 @@ import type { Entry, ResumeDoc } from '../resumeDoc';
 import type { Finding, Rule, RuleSource } from './types';
 
 const NACE_URL = 'https://www.unomaha.edu/career-services/career-resources/resume-rubric-nace-202389.pdf';
-const NACE_LABEL = 'NACE Resume Rubric (University of Nebraska Omaha copy, Feb 2024)';
+const NACE_LABEL = 'NACE Resume Rubric (University of Nebraska Omaha copy)';
 const HARVARD_URL = 'https://careerservices.fas.harvard.edu/resources/create-a-strong-resume';
 const HARVARD_LABEL = 'Harvard FAS Mignone Center: Create a strong resume';
 
