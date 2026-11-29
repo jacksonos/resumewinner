@@ -223,6 +223,13 @@ input:focus-visible, textarea:focus-visible { outline-offset: 1px; }
     order: 3; flex: 1 0 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto;
     scrollbar-width: none;
     border-top: 1px solid var(--shell-line);
+    /* Edge shadows only where there is more to scroll: the shell-coloured covers scroll with the content
+       and hide the fixed shadow once that edge is reached. The shell is dark in both themes, so the shadow is light. */
+    background:
+      linear-gradient(to right, var(--shell) 30%, transparent) left center / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--shell) 30%, transparent) right center / 40px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgb(233 237 242 / 0.4), transparent) left center / 16px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgb(233 237 242 / 0.4), transparent) right center / 16px 100% no-repeat scroll;
   }
   .nav-links::-webkit-scrollbar { display: none; }
   .nav-links a { white-space: nowrap; }
@@ -302,8 +309,8 @@ textarea.input { resize: vertical; line-height: 1.6; }
 .input:focus-visible { border-color: var(--text); }
 
 .progress {
-  height: 8px; border-radius: 0; background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; position: relative;
+  height: 8px; border-radius: 0; background: var(--shell);
+  box-shadow: inset 0 0 0 1px var(--muted); overflow: hidden; position: relative;
 }
 .progress > span { display: block; height: 100%; background: var(--accent); transition: width 300ms ease; }
 .progress.indeterminate > span {
@@ -329,10 +336,10 @@ textarea.input { resize: vertical; line-height: 1.6; }
 .step-num {
   width: 44px; height: 44px; border-radius: var(--radius-sm);
   display: grid; place-items: center; font-family: var(--mono); font-weight: 700; font-size: 0.9375rem;
-  background: var(--surface); color: var(--text); border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); border: 1px solid var(--muted);
 }
-.step.next .step-num { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.step-num.done { background: var(--ok-bg); color: var(--ok-fg); border-color: color-mix(in srgb, var(--ok-fg) 30%, transparent); }
+.step.next .step-num { background: var(--accent); color: var(--accent-ink); border-color: var(--text); }
+.step-num.done { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-fg); }
 .step-num.done::after { content: ''; width: 12px; height: 7px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg) translate(1px, -2px); }
 .step-body { min-width: 0; }
 .step-body h3 { margin: 0 0 4px; font-size: var(--text-lg); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

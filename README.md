@@ -8,7 +8,7 @@ Unconfirmed facts never reach a resume, and every generated bullet cites the evi
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-217%20passing-176B47)](#testing)
+[![Tests](https://img.shields.io/badge/tests-221%20passing-176B47)](#testing)
 [![Node](https://img.shields.io/badge/Node-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Data](https://img.shields.io/badge/data-local%20SQLite-003B57?logo=sqlite&logoColor=white)](#data-and-privacy)
 
@@ -144,6 +144,7 @@ Pick one provider. With only `OPENROUTER_API_KEY` set, OpenRouter is used automa
 | `OPENROUTER_MODEL_REASON` | `anthropic/claude-sonnet-4.5` | Model for mapping, bullets and entailment |
 | `OPENROUTER_STRUCTURED` | `tools` | Structured output via forced tool call (`tools`) or `response_format` (`json_schema`) |
 | `OPENROUTER_REASONING_EFFORT` | model default | `low`, `medium` or `high` |
+| `CAREER_VAULT_DB` | `data/vault.db` | SQLite file path; `:memory:` keeps nothing on disk. Exports still go to `data/exports` |
 
 Model slugs change over time; verify them on [openrouter.ai/models](https://openrouter.ai/models). Some free models do not list `response_format` among their supported parameters — use the default `OPENROUTER_STRUCTURED=tools` with those.
 
@@ -200,6 +201,7 @@ The browser UI talks to these route handlers; they are also usable directly.
 | `PATCH` | `/api/facts/:id` | Update `status` and/or `text` |
 | `GET` | `/api/interview` | Current interview questions |
 | `POST` | `/api/interview/answer` | Apply `confirm`, `reject` or `edit` |
+| `GET` | `/api/offers` | List offers, newest first (insertion order; offers store no date): `id`, `title`, `company`, `language`, `requirements`, `score`, `ceiling` |
 | `POST` | `/api/offers` | Analyze an offer (`{ raw }`) → `{ offerId, fit }` |
 | `GET` | `/api/offers/:id` | Offer, requirements and fit report |
 | `POST` | `/api/offers/:id/tailor` | Start tailoring → `202 { jobId }` |
@@ -219,7 +221,7 @@ SKIP_PDF=1 npm test         # skip the browser-based PDF test
 npm run test:golden         # end-to-end against the real model (needs a key)
 ```
 
-The default suite contains **219 tests in 28 files**. Locally, 217 pass and the two real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
+The default suite contains **223 tests in 29 files**. Locally, 221 pass and the two real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
 
 The golden tests exercise the real stack and assert the invariants that matter:
 
