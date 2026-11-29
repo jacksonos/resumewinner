@@ -45,6 +45,8 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 // R2. HEURISTIC, not a verb detector: we have no dictionary, so we only flag openings known to be weak
 // (short es/en list) or that are not an action at all (digit, pronoun, article). Ceiling: a weak opening
 // outside the list, or a non-verb that is not a pronoun/article, passes; a legitimate verb in the list flags.
+// Known limit in Spanish: the list is English-centred, so nominalizations ("Construcción de…", "Reducción de…")
+// pass although they do not open with an action verb, while "Responsable de…" is flagged.
 const WEAK_ONE = new Set(['responsible', 'responsable', 'encargado', 'encargada', 'duties', 'tasked', 'helped', 'ayude', 'participe',
   'i', 'my', 'we', 'yo', 'mi', 'mis', 'nosotros', 'the', 'a', 'an', 'el', 'la', 'los', 'las', 'un', 'una']);
 const WEAK_TWO = new Set(['in charge', 'worked on', 'a cargo', 'encargado de', 'encargada de']);
