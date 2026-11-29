@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useFetch } from '../_lib/useFetch';
 import { useT } from '../_lib/LangProvider';
 import DownloadButtons from '../_lib/DownloadButtons';
+import HealthPanel from './HealthPanel';
 
 interface Row { id: string; offerId: string; createdAt: string; title: string; company: string; dropped: number }
 
@@ -34,6 +35,7 @@ export default function Versions() {
                 <span className={`chip ${v.dropped ? 'warn' : 'ok'}`}>{v.dropped ? tp('versions.dropped', v.dropped) : t('versions.noDropped')}</span>
               </div>
               <DownloadButtons versionId={v.id} />
+              <HealthPanel versionId={v.id} />
             </li>
           ))}
         </ul>
