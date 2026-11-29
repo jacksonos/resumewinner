@@ -200,6 +200,7 @@ The browser UI talks to these route handlers; they are also usable directly.
 | `PATCH` | `/api/facts/:id` | Update `status` and/or `text` |
 | `GET` | `/api/interview` | Current interview questions |
 | `POST` | `/api/interview/answer` | Apply `confirm`, `reject` or `edit` |
+| `GET` | `/api/offers` | List offers, newest first (insertion order; offers store no date): `id`, `title`, `company`, `language`, `requirements`, `score`, `ceiling` |
 | `POST` | `/api/offers` | Analyze an offer (`{ raw }`) → `{ offerId, fit }` |
 | `GET` | `/api/offers/:id` | Offer, requirements and fit report |
 | `POST` | `/api/offers/:id/tailor` | Start tailoring → `202 { jobId }` |
