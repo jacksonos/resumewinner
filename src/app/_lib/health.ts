@@ -1,4 +1,5 @@
 import type { Finding } from '@/domain/health/types';
+import type { HealthResult } from '@/application/resumeHealth';
 import { translate, translatePlural, type Key, type Lang } from './i18n';
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
@@ -25,10 +26,23 @@ export function findingText(lang: Lang, f: Finding): string {
 }
 
 /** Where a finding points: "Experiencia · #2 · #1" (1-based entry and bullet). Language-neutral. */
-export function findingWhere(f: Finding): string {
+export function findingWhere(lang: Lang, f: Finding): string {
   const { section, entry, bullet } = f.ref;
-  return [section === '*' || section === 'contactLine' ? '' : section, entry === undefined ? '' : `#${entry + 1}`, bullet === undefined ? '' : `#${bullet + 1}`]
-    .filter(Boolean).join(' · ');
+  // The section heading is the CV's own text: shown as is, never translated.
+  return [
+    section === '*' || section === 'contactLine' ? '' : section,
+    entry === undefined ? '' : translate(lang, 'health.where.entry', { n: entry + 1 }),
+    bullet === undefined ? '' : translate(lang, 'health.where.bullet', { n: bullet + 1 }),
+  ].filter(Boolean).join(' · ');
+}
+
+/** Fetches the report; a network or parse failure becomes `{ error }` so the panel can offer a retry. */
+export async function loadHealth(versionId: string, fetchFn: typeof fetch = fetch): Promise<HealthResult | { error: string }> {
+  try {
+    return (await (await fetchFn(`/api/versions/${versionId}/health`)).json()) as HealthResult | { error: string };
+  } catch {
+    return { error: 'NETWORK' };
+  }
 }
 
 export const ruleNameKey = (id: string) => `health.rule.${id}` as Key;

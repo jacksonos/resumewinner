@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { en, es } from '@/app/_lib/i18n';
-import { findingText, findingWhere, ruleNameKey } from '@/app/_lib/health';
+import { findingText, findingWhere, loadHealth, ruleNameKey } from '@/app/_lib/health';
 import { checkHealth, RULES } from '@/domain/health/check';
 import type { ResumeDoc } from '@/domain/resumeDoc';
 
@@ -48,7 +48,23 @@ describe('findingText', () => {
     expect(findingText('en', gap(8))).toContain('8 months');
   });
   it('findingWhere is 1-based and skips pseudo-sections', () => {
-    expect(findingWhere({ ruleId: 'x', severity: 'warn', ref: { section: 'Experiencia', entry: 1, bullet: 0 }, params: {} })).toBe('Experiencia · #2 · #1');
-    expect(findingWhere({ ruleId: 'x', severity: 'info', ref: { section: '*' }, params: {} })).toBe('');
+    const f = { ruleId: 'x', severity: 'warn' as const, ref: { section: 'Experiencia', entry: 1, bullet: 1 }, params: {} };
+    expect(findingWhere('es', f)).toBe('Experiencia · Puesto 2 · viñeta 2');
+    expect(findingWhere('en', f)).toBe('Experiencia · Role 2 · bullet 2');
+    expect(findingWhere('en', { ...f, ref: { section: '*' } })).toBe('');
+  });
+});
+
+describe('loadHealth', () => {
+  const ok = { findings: [], rulesChecked: [], notChecked: [], rules: [] };
+  it('a rejected fetch becomes an error, and a retry that resolves gives the report', async () => {
+    const down = (() => Promise.reject(new TypeError('network'))) as typeof fetch;
+    const up = (() => Promise.resolve(Response.json(ok))) as typeof fetch;
+    expect(await loadHealth('v1', down)).toEqual({ error: 'NETWORK' });
+    expect(await loadHealth('v1', up)).toEqual(ok);
+  });
+  it('an error body is passed through', async () => {
+    const f = (() => Promise.resolve(Response.json({ error: 'VERSION_NOT_FOUND' }, { status: 404 }))) as typeof fetch;
+    expect(await loadHealth('v1', f)).toEqual({ error: 'VERSION_NOT_FOUND' });
   });
 });
