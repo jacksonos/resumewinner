@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { cachedLlm } from '@/adapters/cachedLlm';
 import { FakeLlm } from '../fakes/fakeLlm';
+import { openStore } from '@/adapters/sqlite/db';
+import { importMaster } from '@/application/importMaster';
 import type { CacheRepo } from '@/application/ports';
 import type { Fact, Requirement } from '@/domain/types';
 
@@ -35,18 +37,52 @@ describe('cachedLlm', () => {
   });
 
   it('does not cache passthrough methods', async () => {
-    const inner = new FakeLlm({ master: { profile: { name: '', headline: '', contactLine: '' }, facts: [] } });
+    const inner = new FakeLlm();
     const llm = cachedLlm(inner, mem());
-    await llm.extractMaster('m');
-    await llm.extractMaster('m');
     await llm.writeBullets({ requirements: [], facts: [], language: 'es' });
     await llm.writeBullets({ requirements: [], facts: [], language: 'es' });
     const b = { section: 'summary' as const, text: 't', factIds: [] };
     await llm.entails(b, []);
     await llm.entails(b, []);
-    expect(count(inner, 'extractMaster')).toBe(2);
     expect(count(inner, 'writeBullets')).toBe(2);
     expect(count(inner, 'entails')).toBe(2);
+  });
+});
+
+describe('cachedLlm extractMaster', () => {
+  const master = { profile: { name: 'Ana Rivera', headline: '', contactLine: '' }, facts: [{ type: 'skill' as const, text: 'TypeScript', section: 'Skills', tags: [] }] };
+
+  it('an identical second extraction does not call the model', async () => {
+    const inner = new FakeLlm({ master });
+    const llm = cachedLlm(inner, mem(), { salt: 'groq|m1|1' });
+    expect(await llm.extractMaster('# Ana')).toEqual(master);
+    expect(await llm.extractMaster('# Ana')).toEqual(master);
+    expect(count(inner, 'extractMaster')).toBe(1);
+    await llm.extractMaster('# Ana edited');
+    expect(count(inner, 'extractMaster')).toBe(2);
+  });
+
+  it('a different salt (model or prompt version) misses; the same salt hits across instances', async () => {
+    const cache = mem();
+    const inner = new FakeLlm({ master });
+    await cachedLlm(inner, cache, { salt: 'groq|m1|1' }).extractMaster('# Ana');
+    await cachedLlm(inner, cache, { salt: 'groq|m1|1' }).extractMaster('# Ana');
+    expect(count(inner, 'extractMaster')).toBe(1);
+    await cachedLlm(inner, cache, { salt: 'groq|m2|1' }).extractMaster('# Ana');
+    await cachedLlm(inner, cache, { salt: 'groq|m1|2' }).extractMaster('# Ana');
+    expect(count(inner, 'extractMaster')).toBe(3);
+  });
+
+  it('re-importing keeps the user status without calling the model again (status is not in the key)', async () => {
+    const store = openStore(':memory:');
+    const inner = new FakeLlm({ master });
+    const deps = { store, llm: cachedLlm(inner, store.cache, { salt: 's' }) };
+    await importMaster(deps, '## Skills\n- TypeScript');
+    const id = store.facts.all()[0]!.id;
+    store.facts.setStatus(id, 'gap');
+    await importMaster(deps, '## Skills\n- TypeScript');
+    expect(count(inner, 'extractMaster')).toBe(1);
+    expect(store.facts.get(id)!.status).toBe('gap');
   });
 });
 
