@@ -100,7 +100,7 @@ describe('a profile without name, headline or contact', () => {
   it('docx has no empty leading paragraphs and still opens', async () => {
     const xml = strFromU8(unzipSync(new Uint8Array(await toDocx(bare)))['word/document.xml']);
     expect(xml).not.toContain('Ana Rivera');
-    expect(xml).toMatch(/<w:body><w:p>(?:(?!<\/w:p>).)*SUMMARY/s);
+    expect(xml).toMatch(/<w:body><w:p>(?:(?!<\/w:p>)[\s\S])*SUMMARY/);
   });
 });
 
