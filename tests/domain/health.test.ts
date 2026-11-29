@@ -84,6 +84,10 @@ describe('R6 contact-parseable', () => {
   it('red: no phone', () => expect(missing('ana.rivera@example.com | Madrid')).toEqual(['phone']));
   it('red: no email', () => expect(missing('+34 600 123 456')).toEqual(['email']));
   it('red: neither', () => expect(missing('Madrid')).toEqual(['email', 'phone']));
+  it('red: an empty or blank line is one finding, not two', () => {
+    expect(missing('')).toEqual(['all']);
+    expect(missing('   ')).toEqual(['all']);
+  });
 });
 
 describe('R2 bullet-action-verb', () => {

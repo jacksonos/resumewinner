@@ -140,6 +140,7 @@ const contactParseable: Rule = {
   kind: 'convention',
   source: null,
   run(doc) {
+    if (!doc.contactLine.trim()) return [finding('contact-parseable', { section: 'contactLine' }, { missing: 'all' })]; // one finding, not two
     const out: Finding[] = [];
     if (!/[^\s@|,;]+@[^\s@|,;]+\.[^\s@|,;]+/.test(doc.contactLine)) out.push(finding('contact-parseable', { section: 'contactLine' }, { missing: 'email' }));
     const phone = doc.contactLine.match(/\+?\d[\d\s().-]{6,}\d/g)?.some((p) => { const n = p.replace(/\D/g, '').length; return n >= 8 && n <= 15; });
