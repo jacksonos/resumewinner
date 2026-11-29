@@ -34,4 +34,31 @@ const entryComplete: Rule = {
   },
 };
 
-export const RULES: Rule[] = [entryComplete];
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// R2. HEURISTIC, not a verb detector: we have no dictionary, so we only flag openings known to be weak
+// (short es/en list) or that are not an action at all (digit, pronoun, article). Ceiling: a weak opening
+// outside the list, or a non-verb that is not a pronoun/article, passes; a legitimate verb in the list flags.
+const WEAK_ONE = new Set(['responsible', 'responsable', 'encargado', 'encargada', 'duties', 'tasked', 'helped', 'ayude', 'participe',
+  'i', 'my', 'we', 'yo', 'mi', 'mis', 'nosotros', 'the', 'a', 'an', 'el', 'la', 'los', 'las', 'un', 'una']);
+const WEAK_TWO = new Set(['in charge', 'worked on', 'a cargo', 'encargado de', 'encargada de']);
+const bulletActionVerb: Rule = {
+  id: 'bullet-action-verb',
+  kind: 'sourced',
+  source: nace('formatted as bullets beginning with action verbs'),
+  run(doc) {
+    const out: Finding[] = [];
+    for (const { heading, entries } of workSections(doc)) {
+      entries.forEach((e, i) => e.bullets.forEach((b, j) => {
+        const toks = norm(b).replace(/^[^\p{L}\p{N}]+/u, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        const first = toks[0] ?? '';
+        const two = toks.slice(0, 2).join(' ');
+        const opening = WEAK_TWO.has(two) ? two : WEAK_ONE.has(first) || /^\d/.test(first) ? first : null;
+        if (opening) out.push(finding('bullet-action-verb', { section: heading, entry: i, bullet: j }, { opening }));
+      }));
+    }
+    return out;
+  },
+};
+
+export const RULES: Rule[] = [entryComplete, bulletActionVerb];

@@ -37,3 +37,11 @@ describe('R1 entry-complete', () => {
     expect(f.map((x) => [x.ref.entry, x.params.field])).toEqual([[1, 'org'], [1, 'dateline']]);
   });
 });
+
+describe('R2 bullet-action-verb', () => {
+  it('green', () => expect(ids(doc([entry({ bullets: ['Diseñé una API', 'Led a team of 4'] })]), 'bullet-action-verb')).toEqual([]));
+  it('red: weak openings, accents and bullet markers ignored', () => {
+    const f = ids(doc([entry({ bullets: ['- Responsable de la API', 'Participé en migraciones', 'In charge of releases', '30 clientes nuevos', 'Built X'] })]), 'bullet-action-verb');
+    expect(f.map((x) => [x.ref.bullet, x.params.opening])).toEqual([[0, 'responsable'], [1, 'participe'], [2, 'in charge'], [3, '30']]);
+  });
+});
