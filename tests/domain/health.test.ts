@@ -48,6 +48,24 @@ describe('R4 quantified-bullets', () => {
   it('no bullets, no finding', () => expect(ids(doc([entry({ bullets: [] })]), 'quantified-bullets')).toEqual([]));
 });
 
+describe('R5 reverse-chronological', () => {
+  const dl = (...d: string[]) => doc(d.map((dateline) => entry({ dateline })));
+  const probs = (d: ResumeDoc) => ids(d, 'reverse-chronological').map((f) => [f.ref.entry, f.severity, f.params.problem, f.params.months]);
+  it('green: es/en formats incl. present/actualidad, no gap', () => {
+    expect(probs(dl('jul. 2026 – actualidad', 'feb. 2026 – may. 2026'))).toEqual([]);
+    expect(probs(dl('ene 2025 - Present', '2019 – 2024'))).toEqual([]);
+  });
+  it('green: ISO and bare years', () => expect(probs(dl('2026-07 – Actual', '2024 – 2026-06'))).toEqual([]));
+  it('red: out of order', () => expect(probs(dl('2019 – 2024', 'ene 2025 - Present'))).toEqual([[1, 'warn', 'out-of-order', undefined]]));
+  it('red: 8-month gap', () => expect(probs(dl('jul. 2026 – actualidad', 'ene 2025 – oct 2025'))).toEqual([[1, 'info', 'gap', 8]]));
+  it('red: unparseable dateline', () => expect(probs(dl('mucho tiempo'))).toEqual([[0, 'info', 'unparseable', undefined]]));
+  it('present resolves with the injected now', () => {
+    const d = dl('2026-12 – Present');
+    expect(probs(d)).toEqual([[0, 'info', 'unparseable', undefined]]); // NOW is 2026-11, start is in the future
+    expect(checkHealth(d, new Date('2027-01-15T00:00:00Z')).findings.filter((f) => f.ruleId === 'reverse-chronological')).toEqual([]);
+  });
+});
+
 describe('R2 bullet-action-verb', () => {
   it('green', () => expect(ids(doc([entry({ bullets: ['Diseñé una API', 'Led a team of 4'] })]), 'bullet-action-verb')).toEqual([]));
   it('red: weak openings, accents and bullet markers ignored', () => {

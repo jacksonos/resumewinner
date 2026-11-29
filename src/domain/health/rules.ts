@@ -76,4 +76,54 @@ const quantifiedBullets: Rule = {
   },
 };
 
-export const RULES: Rule[] = [entryComplete, bulletActionVerb, quantifiedBullets];
+/** Project decision, NOT from the source: a gap longer than this many empty months between entries gets an info. */
+export const MAX_GAP_MONTHS = 6;
+
+const MONTHS: Record<string, number> = { ene: 1, jan: 1, feb: 2, mar: 3, abr: 4, apr: 4, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, dec: 12 };
+const PRESENT = /^(actualidad|actual|presente|present|current|hoy|now)$/;
+
+/** Month index (year*12+month-1) of one side of a dateline, or null. A bare year is Jan when starting, Dec when ending. */
+function point(raw: string, side: 'start' | 'end', now: Date): number | null {
+  const s = norm(raw).trim().replace(/\.$/, '');
+  if (PRESENT.test(s)) return side === 'end' ? now.getUTCFullYear() * 12 + now.getUTCMonth() : null;
+  let m = /^(\d{4})-(\d{2})$/.exec(s);
+  if (m && +m[2]! >= 1 && +m[2]! <= 12) return +m[1]! * 12 + +m[2]! - 1;
+  m = /^([a-z]+)\.?\s+(\d{4})$/.exec(s);
+  if (m && MONTHS[m[1]!.slice(0, 3)]) return +m[2]! * 12 + MONTHS[m[1]!.slice(0, 3)]! - 1;
+  m = /^(\d{4})$/.exec(s);
+  if (m) return +m[1]! * 12 + (side === 'start' ? 0 : 11);
+  return null;
+}
+
+function parseDateline(d: string, now: Date): { start: number; end: number } | null {
+  const parts = d.split(/\s+[–—-]\s+|\s*[–—]\s*|(?<=\d{4})-(?=\d{4})/);
+  if (parts.length !== 2) return null;
+  const start = point(parts[0]!, 'start', now), end = point(parts[1]!, 'end', now);
+  return start === null || end === null || start > end ? null : { start, end };
+}
+
+const reverseChronological: Rule = {
+  id: 'reverse-chronological',
+  kind: 'sourced',
+  source: harvard('reverse chronological order (most recent first)'),
+  run(doc, now) {
+    const out: Finding[] = [];
+    for (const { heading, entries } of workSections(doc)) {
+      let prev: { start: number; end: number } | null = null;
+      entries.forEach((e, i) => {
+        const raw = e.dateline?.trim();
+        const cur = raw ? parseDateline(raw, now) : null;
+        if (raw && !cur) out.push(finding('reverse-chronological', { section: heading, entry: i }, { problem: 'unparseable', dateline: raw }, 'info'));
+        if (cur && prev) {
+          if (cur.start > prev.start) out.push(finding('reverse-chronological', { section: heading, entry: i }, { problem: 'out-of-order' }));
+          const months = prev.start - cur.end - 1;
+          if (months > MAX_GAP_MONTHS) out.push(finding('reverse-chronological', { section: heading, entry: i }, { problem: 'gap', months }, 'info'));
+        }
+        if (cur) prev = cur; // an unparseable entry does not break the comparison chain
+      });
+    }
+    return out;
+  },
+};
+
+export const RULES: Rule[] = [entryComplete, bulletActionVerb, quantifiedBullets, reverseChronological];
