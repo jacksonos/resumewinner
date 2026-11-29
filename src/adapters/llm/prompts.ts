@@ -1,6 +1,6 @@
 import type { Fact } from '../../domain/types';
 /** Bump when the extraction prompt changes: it is part of the master-extraction cache key. */
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 
 const GROUNDED = 'Use only the provided facts; never add numbers, technologies, years or claims that are not in them.';
 
@@ -9,7 +9,10 @@ export const prompts = {
     'Extract the candidate profile and every atomic fact (role, skill, project, education, certification, metric, achievement) from this master CV markdown. ' +
     'For each fact set `section` to the exact markdown heading the line came from. Copy text faithfully; do not invent or embellish anything. Keep "[VERIFICAR]" and "por confirmar" verbatim in the fact text. Also extract every item listed under a "Brechas" or gaps heading as a skill fact, with section = that heading. Periods are YYYY-MM, end null if current; when the CV states only years, use YYYY-MM with January for a start and December for an end. ' +
     'A role is a paid position only: the `text` of a role is just "Job title — Company": no city, no dates, no technology stack and no bullets (dates go in `period`; bullets are separate facts). ' +
-    'Degrees, diplomas, universities, colleges, academic programs and lines such as "Graduated" or "Egresado" are always type education, never role.',
+    'Degrees, diplomas, universities, colleges, academic programs and lines such as "Graduated" or "Egresado" are always type education, never role. ' +
+    'Skill granularity: create exactly one `skill` fact for each technology, tool or language NAMED in the text, using its canonical name (for example "TypeScript", "PostgreSQL"). ' +
+    'Do not split one technology into variants or versions, do not duplicate a skill, do not create skills for concepts the text does not name, and never group different technologies into one fact. ' +
+    'Keep skills in the order they first appear in the text.',
   extractOffer:
     'Extract the job title, company, the offer language (ISO code such as "es" or "en") and the requirements from this job offer. ' +
     'Each requirement is one atomic skill or condition, kind "must" if required and "nice" if desirable, with a few lowercase keywords. Do not invent requirements.',
