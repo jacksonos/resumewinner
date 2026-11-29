@@ -66,6 +66,14 @@ describe('R5 reverse-chronological', () => {
   });
 });
 
+describe('R6 contact-parseable', () => {
+  const missing = (contactLine: string) => ids(doc([entry()], { contactLine }), 'contact-parseable').map((f) => f.params.missing);
+  it('green', () => expect(missing('ana.rivera@example.com | +34 600 123 456')).toEqual([]));
+  it('red: no phone', () => expect(missing('ana.rivera@example.com | Madrid')).toEqual(['phone']));
+  it('red: no email', () => expect(missing('+34 600 123 456')).toEqual(['email']));
+  it('red: neither', () => expect(missing('Madrid')).toEqual(['email', 'phone']));
+});
+
 describe('R2 bullet-action-verb', () => {
   it('green', () => expect(ids(doc([entry({ bullets: ['Diseñé una API', 'Led a team of 4'] })]), 'bullet-action-verb')).toEqual([]));
   it('red: weak openings, accents and bullet markers ignored', () => {

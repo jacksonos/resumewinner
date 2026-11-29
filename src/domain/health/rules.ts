@@ -126,4 +126,18 @@ const reverseChronological: Rule = {
   },
 };
 
-export const RULES: Rule[] = [entryComplete, bulletActionVerb, quantifiedBullets, reverseChronological];
+// R6. Convention (no external source): a parser/ATS must be able to find an email and a phone in the contact line.
+const contactParseable: Rule = {
+  id: 'contact-parseable',
+  kind: 'convention',
+  source: null,
+  run(doc) {
+    const out: Finding[] = [];
+    if (!/[^\s@|,;]+@[^\s@|,;]+\.[^\s@|,;]+/.test(doc.contactLine)) out.push(finding('contact-parseable', { section: 'contactLine' }, { missing: 'email' }));
+    const phone = doc.contactLine.match(/\+?\d[\d\s().-]{6,}\d/g)?.some((p) => { const n = p.replace(/\D/g, '').length; return n >= 8 && n <= 15; });
+    if (!phone) out.push(finding('contact-parseable', { section: 'contactLine' }, { missing: 'phone' }));
+    return out;
+  },
+};
+
+export const RULES: Rule[] = [entryComplete, bulletActionVerb, quantifiedBullets, reverseChronological, contactParseable];
