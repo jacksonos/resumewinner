@@ -8,11 +8,11 @@ Unconfirmed facts never reach a resume, and every generated bullet cites the evi
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-181%20passing-176B47)](#testing)
+[![Tests](https://img.shields.io/badge/tests-217%20passing-176B47)](#testing)
 [![Node](https://img.shields.io/badge/Node-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Data](https://img.shields.io/badge/data-local%20SQLite-003B57?logo=sqlite&logoColor=white)](#data-and-privacy)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Architecture](#architecture) · [API](#http-api) · [Testing](#testing) · [Status](#status-and-limitations)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Resume Health](#resume-health) · [Architecture](#architecture) · [API](#http-api) · [Testing](#testing) · [Status](#status-and-limitations)
 
 </div>
 
@@ -102,6 +102,34 @@ A generated bullet must survive two independent checks:
 
 A failing bullet is regenerated once with the failure reasons as feedback. If it fails again it is dropped, and the reason is preserved in the version's `dropped` list for inspection. Near-duplicate bullets are removed after verification, in code.
 
+## Resume Health
+
+Resume Health runs deterministic rules over a generated resume and reports findings. There is no model call and no aggregate score: each finding names the rule that raised it, and each rule names its source (or says it is a project convention).
+
+Open **Versions**, then expand the **Resume health** panel under any version; the report is fetched when you first open it. The same data is available at `GET /api/versions/:id/health`. The panel lists findings grouped by rule, every rule that was checked (including those that passed, so you can see what was covered), and what was **not** checked.
+
+![Resume Health panel in light theme](docs/images/health-panel-light-1280.png)
+![Resume Health panel in dark theme on a 390 px wide screen](docs/images/health-panel-dark-390.png)
+
+| Rule id | What it checks | Type | Source | Heuristic |
+|---|---|---|---|---|
+| `entry-complete` | Each experience entry has a title, a dateline and a recognizable organization | sourced | NACE Resume Rubric (University of Nebraska Omaha copy) | Organization only: the document model has no separate field, so it looks for a separator in the title (` — `, ` \| `, ` @ `, `, `) |
+| `bullet-action-verb` | Bullets in experience and projects do not open with a weak phrase (for example "responsible for", "in charge of"), a digit, a pronoun or an article | sourced | NACE Resume Rubric (University of Nebraska Omaha copy) | Yes: a short es/en list, not a verb detector |
+| `quantified-bullets` | Share of experience and project bullets containing a digit; one `info` finding when it is below 30 % | sourced | Harvard FAS Mignone Center, "Create a strong resume" | No |
+| `reverse-chronological` | Entries are ordered most recent first; datelines can be read; no gap longer than 6 months between consecutive entries | sourced | Harvard FAS Mignone Center, "Create a strong resume" | No |
+| `contact-parseable` | The contact line contains a recognizable email and phone number | convention | None: a project convention | No |
+| `spelling-grammar` | Not checked | not checked | n/a | Needs a dictionary or a language model; this tool uses neither |
+
+Findings carry only a rule id and parameters; the interface (Spanish or English) turns them into sentences. "Present" and "actualidad" in datelines are resolved against a date passed into the checker, so the same resume and the same date always give the same report.
+
+### What this does and does not claim
+
+- It does **not** promise that a resume will pass any applicant tracking system, get an interview, or be good. A report with no findings only means no finding on the rules that were checked.
+- The rules reflect career-services guidance (NACE, Harvard), not evidence that a resume advances in a hiring process. We found no peer-reviewed evidence that formatting alone causes automatic rejection; employers use knockout filters and ranking, and these rules do not model either.
+- The thresholds (30 % of bullets with a number, a 6-month gap) are project decisions, not figures from the sources.
+- The NACE quotes were verified on university-hosted copies of the rubric (Omaha, Scranton and Ohio Wesleyan), because the original NACE page could not be opened. The Harvard quotes were read on Harvard's own page.
+- The date of the Omaha copy is not verified, so the source label carries none.
+
 ## Configuration
 
 Pick one provider. With only `OPENROUTER_API_KEY` set, OpenRouter is used automatically; `LLM_PROVIDER=openrouter|anthropic` forces a choice.
@@ -178,6 +206,7 @@ The browser UI talks to these route handlers; they are also usable directly.
 | `GET` | `/api/tailor-jobs/:jobId` | Poll progress and result of a tailoring job |
 | `GET` | `/api/versions` | Resume version register |
 | `GET` | `/api/versions/:id/export?format=md\|docx\|pdf` | Download a rendered resume |
+| `GET` | `/api/versions/:id/health` | Resume Health report: findings, rules with their sources, what was not checked |
 | `DELETE` | `/api/data` | Wipe facts, offers, versions and exports |
 
 Tailoring runs as a background job because verification makes one model call per bullet and a full run can take minutes. Errors are JSON with a stable code: `400 EMPTY_OFFER` / `NO_REQUIREMENTS`, `404 FACT_NOT_FOUND` / `OFFER_NOT_FOUND` / `VERSION_NOT_FOUND`, `503 LLM_NOT_CONFIGURED`.
@@ -190,7 +219,7 @@ SKIP_PDF=1 npm test         # skip the browser-based PDF test
 npm run test:golden         # end-to-end against the real model (needs a key)
 ```
 
-The default suite contains **183 tests in 24 files**. Locally, 181 pass and the two real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
+The default suite contains **219 tests in 28 files**. Locally, 217 pass and the two real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
 
 The golden tests exercise the real stack and assert the invariants that matter:
 
@@ -215,7 +244,7 @@ Set `GOLDEN_REPORT_PATH` to dump a JSON report plus the generated resumes. Real-
 
 ## Interface
 
-The UI ships in Spanish and English, with Spanish as the source copy set. It supports light and dark schemes, keyboard-first navigation with a skip link, visible focus styles and status stamps that always pair colour with a word. The design system — palette, type scale, components and named rules — is documented in [DESIGN.md](DESIGN.md); the product brief is in [PRODUCT.md](PRODUCT.md).
+The UI ships in Spanish and English, with Spanish as the source copy set; a language switch in the top navigation changes it at any time and the choice is remembered. While a resume is being tailored, the offer page shows a progress indicator (a determinate bar once the number of bullets to verify is known, an indeterminate one before that). It supports light and dark schemes, keyboard-first navigation with a skip link, visible focus styles and status stamps that always pair colour with a word. The design system — palette, type scale, components and named rules — is documented in [DESIGN.md](DESIGN.md); the product brief is in [PRODUCT.md](PRODUCT.md).
 
 ## Status and limitations
 
@@ -231,7 +260,7 @@ Known limitations, stated plainly:
 
 ## Roadmap
 
-Later work named in the approved design: an offer-independent Resume Health score, interview preparation, an application tracker, skill-demand insight and a portfolio/GitHub audit. Multi-user support and auth are explicitly out of scope until the single-user assumptions change.
+Later work named in the approved design: interview preparation, an application tracker, skill-demand insight and a portfolio/GitHub audit. Multi-user support and auth are explicitly out of scope until the single-user assumptions change.
 
 ## Documentation
 
