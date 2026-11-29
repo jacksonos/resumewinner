@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { importMaster, factId } from '@/application/importMaster';
 import { openStore } from '@/adapters/sqlite/db';
 import { buildQuestions } from '@/application/interview';
+import { experienceMonths } from '@/domain/period';
 import { FakeLlm } from '../fakes/fakeLlm';
 import type { ExtractedFact } from '@/application/ports';
 
@@ -196,6 +197,49 @@ describe('importMaster fallback: education typed as role', () => {
   it('does not reclassify when the markdown has real role headings', async () => {
     const t = await run('## Experience\n### Civil Engineering, Universidad de Fibra Co 2016 – 2020\n### Bachelor of Science, Orbit Labs Institute\n### Civil Engineer, Fibra Co\n### Scrum Master, Orbit Labs');
     expect(Object.values(t).every((x) => x === 'role')).toBe(true);
+  });
+});
+
+describe('importMaster: education by section heading', () => {
+  const LINE = 'Civil Engineering & Project Administration, 2016 – 2020';
+  const facts: ExtractedFact[] = [
+    { type: 'role', text: LINE, section: 'X', period: { start: '2016', end: '2020' }, tags: [] },
+    { type: 'role', text: 'Civil Engineer, Fibra Co', section: 'X', period: { start: '2021-06', end: '2026-11' }, tags: [] },
+  ];
+  const run = async (md: string) => {
+    const d = { store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts } }) };
+    await importMaster(d, md);
+    return d.store.facts.all();
+  };
+  const types = (all: { text: string; type: string }[]) => Object.fromEntries(all.map((f) => [f.text, f.type]));
+  const WORK = '## EXPERIENCE\n- Civil Engineer, Fibra Co\n- Built a bridge model for 20 people.\n';
+
+  it('(a) under EDUCATION it becomes education, the real job stays a role', async () => {
+    const t = types(await run(`${WORK}## EDUCATION\n- ${LINE}\n`));
+    expect(t[LINE]).toBe('education');
+    expect(t['Civil Engineer, Fibra Co']).toBe('role');
+  });
+  it('(a2) also when the entry is itself a sub-heading of EDUCATION', async () => {
+    expect(types(await run(`${WORK}## EDUCATION\n### ${LINE}\n- Thesis on bridges.\n`))[LINE]).toBe('education');
+  });
+  it('(b) the same literal line under EXPERIENCE stays a role', async () => {
+    expect(types(await run(`## EXPERIENCE\n- ${LINE}\n- Civil Engineer, Fibra Co\n`))[LINE]).toBe('role');
+  });
+  it('(c) a real job under EXPERIENCE stays a role', async () => {
+    expect(types(await run(`${WORK}## EDUCATION\n- ${LINE}\n`))['Civil Engineer, Fibra Co']).toBe('role');
+  });
+  it('(d) Spanish heading FORMACIÓN', async () => {
+    expect(types(await run(`## EXPERIENCIA\n- Civil Engineer, Fibra Co\n## FORMACIÓN\n- ${LINE}\n`))[LINE]).toBe('education');
+  });
+  it('(e) no recognizable headings: nothing changes', async () => {
+    expect(types(await run(`Ana Rivera\n${LINE}\nCivil Engineer, Fibra Co\n`))[LINE]).toBe('role');
+  });
+  it('(e2) ambiguous: the line in both sections is left alone', async () => {
+    expect(types(await run(`## EDUCATION\n- ${LINE}\n## OTHER\n- ${LINE}\n`))[LINE]).toBe('role');
+  });
+  it('(f) experience months exclude the degree: about 66, not 126', async () => {
+    const all = await run(`${WORK}## EDUCATION\n- ${LINE}\n`);
+    expect(experienceMonths(all, '2026-11')).toBe(66);
   });
 });
 

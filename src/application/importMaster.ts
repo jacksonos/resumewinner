@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { normalizePeriod } from '../domain/period';
 import { statusFromSource } from '../domain/statusRules';
 import { cleanMarkers, overlapsFlagged, parseMasterMarkers } from '../domain/masterMarkers';
-import { isEducationLike, parentEntryOf, parseMasterStructure } from '../domain/masterStructure';
+import { isEducationLike, isUnderEducationHeading, parentEntryOf, parseMasterStructure } from '../domain/masterStructure';
 import type { Fact, FactStatus, FactType } from '../domain/types';
 import type { ExtractedFact, LlmPort, Store } from './ports';
 
@@ -20,6 +20,8 @@ export async function importMaster(
   // Per kind, and only when the markdown has parseable entries of that kind (unrecognized headings: trust the model).
   const { entries } = parseMasterStructure(markdown);
   const facts = extracted.map((e) =>
+    // Any path: a role that sits under an education heading of the markdown is education (demotion only).
+    e.type === 'role' && isUnderEducationHeading(markdown, e.text) ? { ...e, type: 'education' as FactType } :
     (e.type === 'role' || e.type === 'project') && entries.some((s) => s.kind === e.type) && !entries.some((s) => s.kind === e.type && overlapsFlagged(e.text, s.title))
       ? { ...e, type: 'achievement' as FactType }
       // Fallback path (no parseable role headings, model types kept): a "role" that reads as a degree is education.
