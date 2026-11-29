@@ -36,6 +36,18 @@ describe('R1 entry-complete', () => {
     const f = ids(doc([entry(), entry({ org: ' ', dateline: undefined })]), 'entry-complete');
     expect(f.map((x) => [x.ref.entry, x.params.field])).toEqual([[1, 'org'], [1, 'dateline']]);
   });
+  it('green: organization inside the title', () => {
+    for (const title of ['Dev — Acme', 'Dev – Acme', 'Dev - Acme', 'Dev | Acme', 'Dev @ Acme', 'Dev · Acme', 'Dev, Acme'])
+      expect(ids(doc([entry({ title, org: undefined })]), 'entry-complete')).toEqual([]);
+  });
+  it('red: no org and no separator', () => {
+    const f = ids(doc([entry({ title: 'Desarrolladora', org: undefined })]), 'entry-complete');
+    expect(f.map((x) => x.params.field)).toEqual(['org']);
+  });
+  it('projects are not checked', () => {
+    const d = doc([], { sections: [{ heading: 'Proyectos', entries: [entry({ dateline: undefined, org: undefined })] }] });
+    expect(ids(d, 'entry-complete')).toEqual([]);
+  });
 });
 
 describe('R4 quantified-bullets', () => {

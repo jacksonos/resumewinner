@@ -17,16 +17,22 @@ const workSections = (doc: ResumeDoc) =>
 const finding = (ruleId: string, ref: Finding['ref'], params: Finding['params'] = {}, severity: Finding['severity'] = 'warn'): Finding =>
   ({ ruleId, severity, ref, params });
 
-// R1. Location is not checked: `Entry` has no location field.
+// R1. Experience section only (the quote is about positions). Location is not checked: `Entry` has no location field.
+// Organization is a HEURISTIC: `Entry` does not separate it and generated CVs put it inside `title`, so it counts
+// as present if `org` is filled or the title holds a typical separator. Ceiling: a title with a separator but no
+// organization passes; an organization written without any separator is flagged.
+const ORG_SEPARATOR = / [—–|@·-] |, /;
+const isExperience = (heading: string) => /experienc|trabajo|employment/i.test(heading);
 const entryComplete: Rule = {
   id: 'entry-complete',
   kind: 'sourced',
   source: nace('Places of work, location, titles, and dates are included for each position.'),
   run(doc) {
     const out: Finding[] = [];
-    for (const { heading, entries } of workSections(doc)) {
+    for (const { heading, entries } of workSections(doc).filter((s) => isExperience(s.heading))) {
       entries.forEach((e, i) => {
-        const missing = (['title', 'org', 'dateline'] as const).filter((k) => !e[k]?.trim());
+        const hasOrg = !!e.org?.trim() || ORG_SEPARATOR.test(e.title);
+        const missing = (['title', 'org', 'dateline'] as const).filter((k) => (k === 'org' ? !hasOrg : !e[k]?.trim()));
         for (const field of missing) out.push(finding('entry-complete', { section: heading, entry: i }, { field }));
       });
     }
