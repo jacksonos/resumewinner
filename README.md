@@ -8,7 +8,7 @@ Unconfirmed facts never reach a resume, and every generated bullet cites the evi
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-181%20passing-176B47)](#testing)
+[![Tests](https://img.shields.io/badge/tests-271%20passing-176B47)](#testing)
 [![Node](https://img.shields.io/badge/Node-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Data](https://img.shields.io/badge/data-local%20SQLite-003B57?logo=sqlite&logoColor=white)](#data-and-privacy)
 
@@ -32,14 +32,14 @@ Career Vault takes the opposite constraint. It keeps a private vault of structur
 
 ## Quick start
 
-**Prerequisites:** Node.js 22 or newer, npm, and an API key for OpenRouter or Anthropic.
+**Prerequisites:** Node.js 22 or newer, npm, and an API key for Anthropic, OpenRouter, Groq, OpenAI or any OpenAI-compatible endpoint.
 
 ```bash
 git clone https://github.com/jacksonos/resumewinner.git career-vault
 cd career-vault
 
 npm install
-cp .env.example .env        # then set OPENROUTER_API_KEY or ANTHROPIC_API_KEY
+cp .env.example .env        # then set a provider key, see Providers
 npm run dev
 ```
 
@@ -104,22 +104,44 @@ A failing bullet is regenerated once with the failure reasons as feedback. If it
 
 ## Configuration
 
-Pick one provider. With only `OPENROUTER_API_KEY` set, OpenRouter is used automatically; `LLM_PROVIDER=openrouter|anthropic` forces a choice.
+### Providers
+
+Anthropic is native. Every other provider goes through **one OpenAI-compatible adapter** with a preset per provider (OpenRouter, Groq, OpenAI, or any custom endpoint such as LiteLLM or a local server); no extra dependency is involved. `LLM_PROVIDER=anthropic|openrouter|groq|openai|custom` chooses explicitly. Without it the provider is detected from the keys that are set: a single known key picks that provider, and OpenRouter plus Anthropic together still means OpenRouter. Several other keys at once is an error (`503 LLM_PROVIDER_AMBIGUOUS`) rather than a silent pick.
+
+| Provider | Variables | Models |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY` | Built in (`claude-haiku-5-5` for extraction, `claude-sonnet-5-5` for reasoning) |
+| `openrouter` | `OPENROUTER_API_KEY`, optional `OPENROUTER_BASE_URL` (default `https://openrouter.ai/api/v1`) | `OPENROUTER_MODEL_EXTRACT` (default `anthropic/claude-haiku-4.5`), `OPENROUTER_MODEL_REASON` (default `anthropic/claude-sonnet-4.5`) |
+| `groq` | `GROQ_API_KEY` (base `https://api.groq.com/openai/v1`) | `GROQ_MODEL_EXTRACT`, `GROQ_MODEL_REASON`: **no default** |
+| `openai` | `OPENAI_API_KEY` (base `https://api.openai.com/v1`) | `OPENAI_MODEL_EXTRACT`, `OPENAI_MODEL_REASON`: **no default** |
+| `custom` | `LLM_BASE_URL`, optional `LLM_API_KEY` (LiteLLM, Ollama, a local shim) | `LLM_MODEL_EXTRACT`, `LLM_MODEL_REASON`: required |
+
+Common variables:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LLM_PROVIDER` | auto-detect | `openrouter` or `anthropic` |
-| `ANTHROPIC_API_KEY` | — | Anthropic SDK key |
-| `OPENROUTER_API_KEY` | — | OpenRouter key |
-| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Any OpenAI-compatible chat completions endpoint: LiteLLM, a local proxy |
-| `OPENROUTER_MODEL_EXTRACT` | `anthropic/claude-haiku-4.5` | Model for master and offer extraction |
-| `OPENROUTER_MODEL_REASON` | `anthropic/claude-sonnet-4.5` | Model for mapping, bullets and entailment |
-| `OPENROUTER_STRUCTURED` | `tools` | Structured output via forced tool call (`tools`) or `response_format` (`json_schema`) |
-| `OPENROUTER_REASONING_EFFORT` | model default | `low`, `medium` or `high` |
+| `LLM_PROVIDER` | auto-detect | `anthropic`, `openrouter`, `groq`, `openai` or `custom` |
+| `LLM_TEMPERATURE` | `0` | A number from 0 to 2 (Anthropic caps it at 1). Invalid values give `503 LLM_TEMPERATURE_INVALID` |
+| `LLM_STRUCTURED` | `tools` | Structured output via forced tool call (`tools`) or `response_format` (`json_schema`). `OPENROUTER_STRUCTURED` still works as an alias |
+| `LLM_REASONING_EFFORT` | not sent | `low`, `medium` or `high`, sent only when set because not every model accepts it. `OPENROUTER_REASONING_EFFORT` still works as an alias |
 
-Model slugs change over time; verify them on [openrouter.ai/models](https://openrouter.ai/models). Some free models do not list `response_format` among their supported parameters — use the default `OPENROUTER_STRUCTURED=tools` with those.
+Model ids change often. For Groq and OpenAI we ship no default because we cannot keep one verified: if the key is set and a model variable is missing, the API answers `503 LLM_MODEL_MISSING` naming the variable. Check the current ids in [Groq's model list](https://console.groq.com/docs/models), [OpenAI's](https://platform.openai.com/docs/models) or [openrouter.ai/models](https://openrouter.ai/models).
 
-**Privacy:** prompts contain CV facts and offer text and are sent to the provider you choose. Review its data and logging policy before importing real data. Free endpoints may log or train on prompts; check your OpenRouter privacy settings first.
+Groq example `.env` (no keys here; fill in your own):
+
+```bash
+LLM_PROVIDER=groq
+GROQ_API_KEY=
+GROQ_MODEL_EXTRACT=   # verify the id in Groq's model list
+GROQ_MODEL_REASON=    # verify the id in Groq's model list
+LLM_TEMPERATURE=0
+```
+
+The default `tools` mode forces a tool call without `response_format`, which is what Groq supports (its documentation does not allow combining tools with Structured Outputs in one request), so leave `LLM_STRUCTURED` unset for Groq. Some free OpenRouter models do not list `response_format` either; `tools` suits those too.
+
+**Master CV cache.** The extraction of your master CV is cached in SQLite under a hash of the markdown plus the provider, the extraction model and a prompt version (`PROMPT_VERSION` in `src/adapters/llm/prompts.ts`). The same master with the same configuration always gives the same vault; to force a new extraction, change the model or delete the data. Status you set by hand is never part of the key.
+
+**Privacy:** prompts contain CV facts and offer text and are sent to the provider you choose. Review its data and logging policy before importing real data. Free endpoints may log or train on prompts; check your provider privacy settings first.
 
 ## Architecture
 
@@ -141,7 +163,7 @@ flowchart TB
 |---|---|
 | `src/domain` | Pure rules: fact status, period unions, consistency findings, fit scoring, bullet verification, resume document shape. No framework, DB or SDK imports. |
 | `src/application` | Use cases against ports (`LlmPort`, `Store`): import, interview, offer analysis, tailoring, export. |
-| `src/adapters` | OpenRouter and Anthropic clients, response cache, SQLite via Drizzle, markdown/DOCX/HTML/PDF renderers. |
+| `src/adapters` | Anthropic client, one OpenAI-compatible client with provider presets, response cache, SQLite via Drizzle, markdown/DOCX/HTML/PDF renderers. |
 | `src/app` | App Router pages and thin route handlers; `src/composition.ts` wires the real stack and is the single test seam. |
 
 ```
@@ -188,9 +210,10 @@ Tailoring runs as a background job because verification makes one model call per
 npm test                    # unit + route tests, no network
 SKIP_PDF=1 npm test         # skip the browser-based PDF test
 npm run test:golden         # end-to-end against the real model (needs a key)
+npm run test:golden:variance # opt-in: how much does extraction vary between identical runs
 ```
 
-The default suite contains **183 tests in 24 files**. Locally, 181 pass and the two real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
+The default suite contains **274 tests in 32 files**. Locally, 271 pass and the three real-model golden tests are skipped without a provider key. It covers the domain rules, use cases with an in-memory store and a fake LLM, repositories, renderers and route handlers.
 
 The golden tests exercise the real stack and assert the invariants that matter:
 
@@ -203,6 +226,9 @@ The golden tests exercise the real stack and assert the invariants that matter:
 |---|---|---|
 | `npm run test:golden:synthetic` | Fictional candidate fixture + public job offer | Provider key |
 | `npm run test:golden` | Synthetic run plus the opt-in real-CV test | Key, `GOLDEN_REAL_CV=1`, `GOLDEN_REAL_CV_PATH` |
+| `npm run test:golden:variance` | Only the fictional candidate fixture | Provider configured |
+
+The variance meter imports the synthetic fixture `GOLDEN_VARIANCE_RUNS` times (default 5) with no cache and a fresh in-memory vault each time, then prints per-run counts by type, min, max, spread and median, and whether the set of fact texts is identical across runs (mean Jaccard). It asserts no threshold; `GOLDEN_REPORT_PATH` dumps the numbers as JSON. It is skipped unless it is run through that npm script or `GOLDEN_VARIANCE=1` is set, and it never sends personal data.
 
 Set `GOLDEN_REPORT_PATH` to dump a JSON report plus the generated resumes. Real-model runs take roughly 5–13 minutes, and free tiers may return `429`; retries with backoff are built in. The synthetic golden can be pointed at a free model via the two model variables above.
 
