@@ -66,7 +66,7 @@ describe('import and facts', () => {
   it('imports markdown then lists facts', async () => {
     const r = await importPost(json('POST', { markdown: MD }));
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ added: 2, kept: 0 });
+    expect(await r.json()).toMatchObject({ added: 2, kept: 0, summary: { total: 2 } });
     const facts = await (await factsGet(get())).json();
     expect(facts).toHaveLength(2);
   });

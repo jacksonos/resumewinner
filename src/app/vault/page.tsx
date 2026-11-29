@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useFetch } from '../_lib/useFetch';
 import { useT } from '../_lib/LangProvider';
 import { RESTORED_STATUS, statusAfterEdit } from '../_lib/factActions';
+import { importSummaryText } from '../_lib/importSummary';
 import type { Key, PluralBase } from '../_lib/i18n';
+import type { FactSummary } from '@/domain/factSummary';
 import type { Fact, FactStatus } from '@/domain/types';
 
 const LONG_GROUP = 8; // confirmed/rejected groups longer than this start collapsed
@@ -17,12 +19,12 @@ const GROUPS: { status: FactStatus; label: Key; count: PluralBase; chip: string;
 ];
 
 export default function Vault() {
-  const { t, tp, err } = useT();
+  const { t, tp, err, lang } = useT();
   const { data, reload: load } = useFetch<Fact[]>('/api/facts');
   const facts = Array.isArray(data) ? data : [];
   const [md, setMd] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; summary?: FactSummary } | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string; status: FactStatus } | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
 
@@ -45,7 +47,7 @@ export default function Vault() {
     try {
       const r = await fetch('/api/import', { method: 'POST', body: JSON.stringify({ markdown: md }) });
       const j = await r.json();
-      setMsg(r.ok ? { ok: true, text: t('vault.import.ok', { added: tp('vault.import.added', j.added), kept: tp('vault.import.kept', j.kept) }) } : { ok: false, text: err(j.error) });
+      setMsg(r.ok ? { ok: true, text: t('vault.import.ok', { added: tp('vault.import.added', j.added), kept: tp('vault.import.kept', j.kept) }), summary: j.summary } : { ok: false, text: err(j.error) });
     } catch {
       setMsg({ ok: false, text: err(null) });
     }
@@ -76,7 +78,14 @@ export default function Vault() {
         </div>
       </details>
 
-      {msg && <div className={`callout ${msg.ok ? 'ok' : 'bad'}`} role={msg.ok ? 'status' : 'alert'}><p>{msg.text}</p></div>}
+      {msg && (
+        <div className={`callout ${msg.ok ? 'ok' : 'bad'}`} role={msg.ok ? 'status' : 'alert'}>
+          <p>{msg.text}</p>
+          {msg.summary && (
+            <p>{importSummaryText(lang, msg.summary)} <a href="#facts">{t('vault.summary.link')}</a></p>
+          )}
+        </div>
+      )}
 
       {data && facts.length === 0 && (
         <section className="card empty">
@@ -85,6 +94,7 @@ export default function Vault() {
         </section>
       )}
 
+      <div id="facts" />
       {GROUPS.map(({ status, label, count, chip, actions }) => {
         const items = facts.filter((f) => f.status === status);
         if (!items.length) return null;
