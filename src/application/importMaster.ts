@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { normalizePeriod } from '../domain/period';
 import { statusFromSource } from '../domain/statusRules';
 import { cleanMarkers, overlapsFlagged, parseMasterMarkers } from '../domain/masterMarkers';
-import { parentEntryOf, parseMasterStructure } from '../domain/masterStructure';
+import { isEducationLike, parentEntryOf, parseMasterStructure } from '../domain/masterStructure';
 import type { Fact, FactStatus, FactType } from '../domain/types';
 import type { ExtractedFact, LlmPort, Store } from './ports';
 
@@ -21,7 +21,9 @@ export async function importMaster(
   const { entries } = parseMasterStructure(markdown);
   const facts = extracted.map((e) =>
     (e.type === 'role' || e.type === 'project') && entries.some((s) => s.kind === e.type) && !entries.some((s) => s.kind === e.type && overlapsFlagged(e.text, s.title))
-      ? { ...e, type: 'achievement' as FactType } : e);
+      ? { ...e, type: 'achievement' as FactType }
+      // Fallback path (no parseable role headings, model types kept): a "role" that reads as a degree is education.
+      : e.type === 'role' && !entries.some((s) => s.kind === 'role') && isEducationLike(e.text) ? { ...e, type: 'education' as FactType } : e);
   const isParent = (t: FactType) => t === 'role' || t === 'project';
   const roleIds = new Map(facts.filter((f) => isParent(f.type)).map((f) => [f.text, factId(f.type, cleanMarkers(f.text))]));
   const parentOf = (text: string): string | undefined => {

@@ -173,6 +173,32 @@ describe('importMaster period normalization', () => {
   });
 });
 
+describe('importMaster fallback: education typed as role', () => {
+  const llm: ExtractedFact[] = [
+    { type: 'role', text: 'Civil Engineering, Universidad de Fibra Co 2016 – 2020', section: 'X', tags: [] },
+    { type: 'role', text: 'Bachelor of Science, Orbit Labs Institute', section: 'X', tags: [] },
+    { type: 'role', text: 'Civil Engineer, Fibra Co', section: 'X', tags: [] },
+    { type: 'role', text: 'Scrum Master, Orbit Labs', section: 'X', tags: [] },
+  ];
+  const run = async (md: string) => {
+    const d = { store: openStore(':memory:'), llm: new FakeLlm({ master: { profile, facts: llm } }) };
+    await importMaster(d, md);
+    return Object.fromEntries(d.store.facts.all().map((f) => [f.text, f.type]));
+  };
+  it('degrades degree lines to education, keeps real job titles as roles', async () => {
+    expect(await run('Ana Rivera\nsin encabezados')).toEqual({
+      'Civil Engineering, Universidad de Fibra Co 2016 – 2020': 'education',
+      'Bachelor of Science, Orbit Labs Institute': 'education',
+      'Civil Engineer, Fibra Co': 'role',
+      'Scrum Master, Orbit Labs': 'role',
+    });
+  });
+  it('does not reclassify when the markdown has real role headings', async () => {
+    const t = await run('## Experience\n### Civil Engineering, Universidad de Fibra Co 2016 – 2020\n### Bachelor of Science, Orbit Labs Institute\n### Civil Engineer, Fibra Co\n### Scrum Master, Orbit Labs');
+    expect(Object.values(t).every((x) => x === 'role')).toBe(true);
+  });
+});
+
 describe('importMaster marker cleaning', () => {
   const md = ['# Ana', '## Habilidades', '- AWS S3 (por confirmar)', '## Experiencia', '- TDD en algunos módulos, por confirmar.'].join('\n');
   const raw: ExtractedFact[] = [

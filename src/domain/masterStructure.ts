@@ -1,5 +1,13 @@
 import { cleanMarkers, normalize, strip } from './masterMarkers';
 
+const EDU = /\b(universit\w*|universidad|college|bachelor\w*|licenciatura|ingenier[ií]a|maestr[ií]a|máster|master['’]?s|master of|master in|degree|graduat\w*|egresad[oa]s?|titulad[oa]s?|diplomado|bsc|msc)\b|\b[bm]\.s\./i;
+const JOB = /\b(engineer|developer|analyst|intern|manager|consultant|designer|architect|programmer|technician|administrator|specialist|ingeniero|ingeniera|desarrollador\w*|analista|practicante|gerente|consultor\w*|dise[ñn]ador\w*)\b/i;
+
+/** Conservative: education wording AND no job title in the same text. "Civil Engineer, Fibra Co" stays a role; "Civil Engineering, University" is education. */
+export function isEducationLike(text: string): boolean {
+  return EDU.test(text) && !JOB.test(text);
+}
+
 export interface MasterEntry { section: string; title: string; kind: 'role' | 'project'; line: number }
 
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
