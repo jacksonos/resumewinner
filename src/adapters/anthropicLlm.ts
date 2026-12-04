@@ -4,15 +4,16 @@ import type { LlmPort } from '../application/ports';
 import { mappingFacts, prompts } from './llm/prompts';
 import { bulletsSchema, entailsSchema, mappingsSchema, masterSchema, offerSchema } from './llm/schemas';
 
-const HAIKU = 'claude-haiku-5-5';
-const SONNET = 'claude-sonnet-5-5';
+export const ANTHROPIC_MODELS = { extract: 'claude-haiku-5-5', reason: 'claude-sonnet-5-5' } as const;
+const HAIKU = ANTHROPIC_MODELS.extract;
+const SONNET = ANTHROPIC_MODELS.reason;
 
 /** Minimal slice of the Anthropic client we use; tests inject a fake. */
 export interface LlmClient {
   messages: { create(params: any): Promise<{ content: { type: string; name?: string; input?: unknown }[] }> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
-export function createAnthropicLlm(opts: { apiKey?: string; client?: LlmClient }): LlmPort {
+export function createAnthropicLlm(opts: { apiKey?: string; client?: LlmClient; temperature?: number }): LlmPort {
   const apiKey = opts.apiKey ?? process.env.ANTHROPIC_API_KEY;
   let client = opts.client;
 
@@ -25,7 +26,7 @@ export function createAnthropicLlm(opts: { apiKey?: string; client?: LlmClient }
     const res = await client.messages.create({
       model,
       max_tokens: 8192,
-      temperature: 0,
+      temperature: opts.temperature ?? 0,
       system,
       tools: [{ name: 'result', description: 'Return the structured result.', input_schema: z.toJSONSchema(schema) }],
       tool_choice: { type: 'tool', name: 'result' },

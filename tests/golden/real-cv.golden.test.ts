@@ -1,10 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createAnthropicLlm } from '@/adapters/anthropicLlm';
-import { cachedLlm } from '@/adapters/cachedLlm';
-import { createOpenRouterLlm } from '@/adapters/openRouterLlm';
-import { selectProvider } from '@/composition';
+import { hasKey, realDeps } from './_helpers';
 import { toMarkdown } from '@/adapters/render/markdown';
 import { openStore } from '@/adapters/sqlite/db';
 import { analyzeOffer } from '@/application/analyzeOffer';
@@ -13,7 +10,6 @@ import { tailorResume } from '@/application/tailor';
 import { unionMonths } from '@/domain/period';
 
 const masterPath = process.env.GOLDEN_REAL_CV_PATH ? resolve(process.env.GOLDEN_REAL_CV_PATH) : undefined;
-const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.OPENROUTER_API_KEY);
 const hasMaster = Boolean(masterPath && existsSync(masterPath));
 // Explicit opt-in: this test sends the real CV to the configured model provider.
 const optIn = process.env.GOLDEN_REAL_CV === '1';
@@ -24,8 +20,7 @@ else if (hasKey && !hasMaster) console.warn(`real-CV golden skipped: set GOLDEN_
 describe.skipIf(!hasKey || !hasMaster || !optIn)('Real CV golden (real model)', () => {
   it('keeps the honesty and scoring invariants', async () => {
     const store = openStore(':memory:');
-    const inner = selectProvider(process.env) === 'openrouter' ? createOpenRouterLlm({}) : createAnthropicLlm({});
-    const deps = { store, llm: cachedLlm(inner, store.cache) };
+    const deps = realDeps(store);
 
     await importMaster(deps, readFileSync(masterPath!, 'utf8'));
     const jd = readFileSync(resolve(__dirname, 'fixtures/job-offer-fullstack-dotnet.txt'), 'utf8');
